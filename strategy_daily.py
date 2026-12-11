@@ -53,7 +53,7 @@ class D:
     LOCK_AT_ATR = None         # profit lock: once a close is this many ATR in profit, trail LOCK_TRAIL_ATR behind it
     LOCK_TRAIL_ATR = 1.5
 
-    RISK_PCT = 1.0
+    RISK_PCT = 5.0
     MAX_LEVERAGE = 3.0
     MAX_POS_NOTIONAL_X = 1.0   # one position <= 1x equity
     SLOTS_START = 8            # user decision 2026-12-03: fixed 8 (tested best; was 4, range 3-6)
