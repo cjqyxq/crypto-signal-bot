@@ -112,15 +112,15 @@ def open_position(st, log, o, fill, t):
     qty = o["notional"] / fill
     risk = o["notional"] * abs(fill - o["stop"]) / fill
     stop_dist = (o["stop"] - fill) / fill * 100
-    tg(f"⚡ <b>{o['side']} FILLED</b> (paper · daily dip-in-trend)\n"
-       f"Pair: <code>{o['coin']}</code> perp (Hyperliquid)\n"
-       f"Entry: <code>{fmt(fill)}</code>\n"
-       f"SL: <code>{fmt(o['stop'])}</code> ({stop_dist:+.1f}%)\n"
-       f"TP: {tp_rule(o['side'], o.get('tp_level'))}\n"
-       f"Time exit: {time_exit_iso(t)} if neither SL nor TP hit\n"
-       f"Size: ${o['notional']:,.2f} = {qty:.6g} {o['coin']} · Risk if SL hit: ${risk:,.2f} ({D.RISK_PCT:g}% of account)\n"
-       + (f"Setup: RSI-3 {o['rsi']:.1f} | 20d {o['ret20'] * 100:+.1f}% | {'above' if o['side'] == 'LONG' else 'below'} SMA100 | ATR {o['atr_pct']:.1f}%\n" if 'rsi' in o else "")
-       + f"Slots used: {len(st['positions'])} of {st['slots']}")
+tg(f"⚡ <b>{'做多' if o['side'] == 'LONG' else '做空'}成交 ({o['side']})</b>（模拟盘 · 日线趋势回调）\n"
+       f"交易对：<code>{o['coin']}</code> 永续合约 (Hyperliquid)\n"
+       f"成交价：<code>{fmt(fill)}</code>\n"
+       f"硬止损：<code>{fmt(o['stop'])}</code> ({stop_dist:+.1f}%)\n"
+       f"动态止盈：{tp_rule(o['side'], o.get('tp_level'))}\n"
+       f"时间止损：若未触发止盈止损，将于 {time_exit_iso(t)} 自动平仓\n"
+       f"仓位名义价值：${o['notional']:,.2f} = {qty:.6g} {o['coin']} · 扫损最大风险：${risk:,.2f}（占账户 {D.RISK_PCT:g}%）\n"
+       + (f"信号参数：RSI-3 {o['rsi']:.1f} | 20日涨跌 {o['ret20'] * 100:+.1f}% | {'位于' if o['side'] == 'LONG' else '低于'} SMA100 | ATR {o['atr_pct']:.1f}%\n" if 'rsi' in o else "")
+       + f"已用槽位：{len(st['positions'])} / {st['slots']}")
 
 
 def close_position(st, log, coin, px, reason, t):
