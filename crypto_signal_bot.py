@@ -81,9 +81,9 @@ def fmt(p):
 
 def tp_rule(side, level):
     if level is None:
-        return "daily close beyond the 5-day extreme (checked after each 00:00 UTC close)"
-    return (f"daily close above <code>{fmt(level)}</code>" if side == "LONG"
-            else f"daily close below <code>{fmt(level)}</code>") + " (updated daily)"
+        return "日线收盘突破近5日极值（每日 00:00 UTC 收盘后检查）"
+    return (f"日线收盘高于 <code>{fmt(level)}</code>" if side == "LONG"
+            else f"日线收盘低于 <code>{fmt(level)}</code>") + " (每日更新)"
 
 
 def time_exit_iso(fill_t):
