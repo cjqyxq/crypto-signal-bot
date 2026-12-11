@@ -1,0 +1,25 @@
+{
+  "strategy": "v12-daily-dip",
+  "equity_cash": 1000.0,
+  "slots": 8,
+  "peak_equity": 1000.0,
+  "halted": false,
+  "last_hour_t": 1796976000000,
+  "last_daily_t": 1796947200000,
+  "orders": [],
+  "positions": {},
+  "majors": {
+    "strategy": "majors-trend",
+    "positions": {},
+    "realized": 0.0,
+    "last_hour_t": 1796976000000,
+    "last_daily_t": 1796947200000
+  },
+  "heads_up": {
+    "slot": 124790,
+    "day": 20798,
+    "sent": [
+      "M:SOL:SHORT"
+    ]
+  }
+}
