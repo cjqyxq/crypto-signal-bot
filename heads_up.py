@@ -1,11 +1,12 @@
 """
 heads_up.py — "setup forming" alerts. INFORMATION ONLY: never opens, changes or closes a trade.
-
 Every 4 hours (04, 08, 12, 16, 20 UTC; 00 UTC is skipped because the real daily scan runs then)
-it looks at the still-forming daily candle and tells you which coins would trigger, or are close
-to triggering, at the next 00:00 UTC close. Trades are still only placed by the tested rules at
-the daily close. The only state it keeps is st["heads_up"] (which alerts were already sent today).
+it looks at the still-forming daily candle and tells you which coins would trigger, or are
+close to triggering, at the next 00:00 UTC close. Trades are still only placed by the tested
+rules at the daily close. The only state it keeps is st["heads_up"] (which alerts were
+already sent today).
 """
+
 import hl_data as H
 import majors as MJ
 import strategy_daily as S
@@ -33,11 +34,13 @@ def run(st, now_ms, uni, tg):
     if not due(st, now_ms):
         return
     hu["slot"] = slot
+
     day = now_ms // DAY_MS
     if hu.get("day") != day:
         hu["day"], hu["sent"] = day, []
     sent = set(hu.get("sent", []))
     hours_left = ((day + 1) * DAY_MS - now_ms) / HOUR_MS
+
     items = []
 
     # majors: provisional 20-day breakout on the forming daily candle
@@ -56,12 +59,14 @@ def run(st, now_ms, uni, tg):
         c = float(r["close"])
         if r["long_sig"] or r["short_sig"]:
             side = "LONG" if r["long_sig"] else "SHORT"
+            side_cn = "做多" if side == "LONG" else "做空"
             lvl = r["hi"] if side == "LONG" else r["lo"]
-            txt = f"🏛️ {coin} {side}: would trigger if it closed now ({_fmt(c)} {'above' if side == 'LONG' else 'below'} {_fmt(lvl)})"
+            pos_cn = "突破上方" if side == "LONG" else "跌破下方"
+            txt = f"🏛️ {coin} {side_cn} ({side})：若按当前价格收盘将触发信号（当前 {_fmt(c)}，{pos_cn} {_fmt(lvl)}）"
         elif c > r["sma"] and (r["hi"] - c) / c * 100 <= NEAR_PCT:
-            side, txt = "LONG", f"🏛️ {coin} LONG: {(r['hi'] - c) / c * 100:.1f}% below its 20-day high {_fmt(r['hi'])} (uptrend)"
+            side, txt = "LONG", f"🏛️ {coin} 做多 (LONG)：距离 20 日高点 {_fmt(r['hi'])} 仅差 {(r['hi'] - c) / c * 100:.1f}%（上升趋势）"
         elif c < r["sma"] and (c - r["lo"]) / c * 100 <= NEAR_PCT:
-            side, txt = "SHORT", f"🏛️ {coin} SHORT: {(c - r['lo']) / c * 100:.1f}% above its 20-day low {_fmt(r['lo'])} (downtrend)"
+            side, txt = "SHORT", f"🏛️ {coin} 做空 (SHORT)：距离 20 日低点 {_fmt(r['lo'])} 仅差 {(c - r['lo']) / c * 100:.1f}%（下降趋势）"
         else:
             continue
         key = f"M:{coin}:{side}"
@@ -86,17 +91,22 @@ def run(st, now_ms, uni, tg):
             if not (r["long_setup"] or r["short_setup"]):
                 continue
             side = "LONG" if r["long_setup"] else "SHORT"
+            side_cn = "做多" if side == "LONG" else "做空"
+            trend_cn = "位于 SMA100 上方" if side == "LONG" else "位于 SMA100 下方"
             key = f"V:{coin}:{side}"
             if key not in sent:
-                items.append(f"📉 v12 {coin} {side}: dip-in-trend forming (RSI-3 {r['rsi']:.0f}, "
-                             f"{'above' if side == 'LONG' else 'below'} SMA100)")
+                items.append(
+                    f"📉 v12 {coin} {side_cn} ({side})：趋势回调形态酝酿中（RSI-3 {r['rsi']:.0f}，{trend_cn}）"
+                )
                 sent.add(key)
             if len(items) >= MAX_ITEMS:
                 break
 
     hu["sent"] = sorted(sent)
     if items:
-        tg("🔔 <b>Setups forming</b> (info only — no trade placed)\n"
-           + "\n".join(items[:MAX_ITEMS])
-           + f"\n\nThe bot trades only if the setup still holds at the 00:00 UTC close "
-             f"(about {hours_left:.0f} h from now, 02:00 Helsinki).")
+        tg(
+            "🔔 <b>潜在交易机会预警</b>（仅供观察，不会自动下单）\n"
+            + "\n".join(items[:MAX_ITEMS])
+            + f"\n\n仅当形态在下一个 00:00 UTC 日线收盘时依然成立，机器人才会在收盘后挂单"
+            f"（距下次收盘约 {hours_left:.0f} 小时）。"
+        )
