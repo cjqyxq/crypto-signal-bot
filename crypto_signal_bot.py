@@ -6,11 +6,12 @@ Runs every hour (GitHub Actions):
   * hourly:  replays the last closed 1h candles to fill paper limit orders and
              trigger stops (stop checked before anything else in a candle).
   * daily:   after each daily close (00:00 UTC): exit checks (bounce / time stop),
-             scan of the most liquid perps, new limit orders, daily summary,
-             safety switch.
+             scan of the most liquid perps, new limit orders, daily summary, safety switch.
+
 Rules live in strategy_daily.py (shared with backtest_daily.py).
 No account or API key is needed for paper mode.
 """
+
 import json
 import os
 import time
@@ -30,8 +31,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LOG_FILE = os.path.join(HERE, "signals_log.json")
 STATE_FILE = os.path.join(HERE, "bot_state.json")
 REQ_DIR = os.path.join(HERE, "close_requests")   # manual close requests from the web tracker
+
 TG_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TG_CHAT = os.getenv("TELEGRAM_CHAT_ID", "") or "5515185305"  # same fallback chat as v10
+
 SCAN_TOP_BY_24H_VOLUME = 60     # pre-filter before ranking by 30-day volume
 HALT_DD_PCT = 25.0              # safety switch: stop new entries beyond this drawdown
 VENUE = "Hyperliquid (paper)"
@@ -65,8 +68,11 @@ def tg(msg):
         return
     for _ in range(3):
         try:
-            r = requests.post(f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage",
-                              json={"chat_id": TG_CHAT, "text": msg, "parse_mode": "HTML"}, timeout=15)
+            r = requests.post(
+                f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage",
+                json={"chat_id": TG_CHAT, "text": msg, "parse_mode": "HTML"},
+                timeout=15,
+            )
             if r.status_code == 200:
                 return
             print(f"Telegram {r.status_code}: {r.text[:200]}")
@@ -82,8 +88,7 @@ def fmt(p):
 def tp_rule(side, level):
     if level is None:
         return "日线收盘突破近5日极值（每日 00:00 UTC 收盘后检查）"
-    return (f"日线收盘高于 <code>{fmt(level)}</code>" if side == "LONG"
-            else f"日线收盘低于 <code>{fmt(level)}</code>") + " (每日更新)"
+    return (f"日线收盘高于 <code>{fmt(level)}</code>" if side == "LONG" else f"日线收盘低于 <code>{fmt(level)}</code>") + "（每日更新）"
 
 
 def time_exit_iso(fill_t):
@@ -92,35 +97,61 @@ def time_exit_iso(fill_t):
 
 def new_state():
     t = now_ms()
-    return {"strategy": S.VERSION, "equity_cash": D.START_EQUITY, "slots": D.SLOTS_START,
-            "peak_equity": D.START_EQUITY, "halted": False,
-            "last_hour_t": (t // HOUR_MS) * HOUR_MS, "last_daily_t": (t // DAY_MS) * DAY_MS - DAY_MS,
-            "orders": [], "positions": {}}
+    return {
+        "strategy": S.VERSION,
+        "equity_cash": D.START_EQUITY,
+        "slots": D.SLOTS_START,
+        "peak_equity": D.START_EQUITY,
+        "halted": False,
+        "last_hour_t": (t // HOUR_MS) * HOUR_MS,
+        "last_daily_t": (t // DAY_MS) * DAY_MS - DAY_MS,
+        "orders": [],
+        "positions": {},
+    }
 
 
 # ───────────────────────── trade bookkeeping ─────────────────────────
+
 def open_position(st, log, o, fill, t):
     pos = {**o, "entry": fill, "fill_t": int(t)}
     pos["id"] = f"{datetime.fromtimestamp(t / 1000, tz=timezone.utc):%Y%m%d-%H}-{o['coin']}-{o['side'][0]}"
     st["positions"][o["coin"]] = pos
-    log.append({"id": pos["id"], "strategy": S.VERSION, "time": iso(t), "pair": f"{o['coin']}/USD",
-                "exchange": VENUE, "direction": o["side"], "style": "DAILY_DIP_IN_TREND",
-                "entry": fill, "sl": o["stop"], "tp1": None, "tp_main": None,
-                "notional": round(o["notional"], 2), "risk_pct": round(o["stop_pct"], 2),
-                "capital": round(o["notional"], 2), "status": "OPEN", "result": None,
-                "exit_price": None, "pnl_usd": None, "closed_at": None, "exit_time": None})
+    log.append({
+        "id": pos["id"],
+        "strategy": S.VERSION,
+        "time": iso(t),
+        "pair": f"{o['coin']}/USD",
+        "exchange": VENUE,
+        "direction": o["side"],
+        "style": "DAILY_DIP_IN_TREND",
+        "entry": fill,
+        "sl": o["stop"],
+        "tp1": None,
+        "tp_main": None,
+        "notional": round(o["notional"], 2),
+        "risk_pct": round(o["stop_pct"], 2),
+        "capital": round(o["notional"], 2),
+        "status": "OPEN",
+        "result": None,
+        "exit_price": None,
+        "pnl_usd": None,
+        "closed_at": None,
+        "exit_time": None,
+    })
     qty = o["notional"] / fill
     risk = o["notional"] * abs(fill - o["stop"]) / fill
     stop_dist = (o["stop"] - fill) / fill * 100
-    tg(f"⚡ <b>{'做多' if o['side'] == 'LONG' else '做空'}成交 ({o['side']})</b>（模拟盘 · 日线趋势回调）\n"
-       f"交易对：<code>{o['coin']}</code> 永续合约 (Hyperliquid)\n"
-       f"成交价：<code>{fmt(fill)}</code>\n"
-       f"硬止损：<code>{fmt(o['stop'])}</code> ({stop_dist:+.1f}%)\n"
-       f"动态止盈：{tp_rule(o['side'], o.get('tp_level'))}\n"
-       f"时间止损：若未触发止盈止损，将于 {time_exit_iso(t)} 自动平仓\n"
-       f"仓位名义价值：${o['notional']:,.2f} = {qty:.6g} {o['coin']} · 扫损最大风险：${risk:,.2f}（占账户 {D.RISK_PCT:g}%）\n"
-       + (f"信号参数：RSI-3 {o['rsi']:.1f} | 20日涨跌 {o['ret20'] * 100:+.1f}% | {'位于' if o['side'] == 'LONG' else '低于'} SMA100 | ATR {o['atr_pct']:.1f}%\n" if 'rsi' in o else "")
-       + f"已用槽位：{len(st['positions'])} / {st['slots']}")
+    tg(
+        f"⚡ <b>{'做多' if o['side'] == 'LONG' else '做空'}成交 ({o['side']})</b>（模拟盘 · 日线趋势回调）\n"
+        f"交易对：<code>{o['coin']}</code> 永续合约 (Hyperliquid)\n"
+        f"成交价：<code>{fmt(fill)}</code>\n"
+        f"硬止损：<code>{fmt(o['stop'])}</code> ({stop_dist:+.1f}%)\n"
+        f"动态止盈：{tp_rule(o['side'], o.get('tp_level'))}\n"
+        f"时间止损：若未触发止盈止损，将于 {time_exit_iso(t)} 自动平仓\n"
+        f"仓位名义价值：${o['notional']:,.2f} = {qty:.6g} {o['coin']} · 扫损最大风险：${risk:,.2f}（占账户 {D.RISK_PCT:g}%）\n"
+        + (f"信号参数：RSI-3 {o['rsi']:.1f} | 20日涨跌 {o['ret20'] * 100:+.1f}% | {'位于' if o['side'] == 'LONG' else '低于'} SMA100 | ATR {o['atr_pct']:.1f}%\n" if "rsi" in o else "")
+        + f"已用槽位：{len(st['positions'])} / {st['slots']}"
+    )
 
 
 def close_position(st, log, coin, px, reason, t):
@@ -132,18 +163,31 @@ def close_position(st, log, coin, px, reason, t):
     st["slots"] = S.next_slots(st["slots"], won)
     for rec in log:
         if rec.get("id") == pos["id"]:
-            rec.update({"status": "WIN" if won else "LOSS", "result": "WIN" if won else "LOSS",
-                        "exit_reason": reason, "exit_price": px, "closed_at": iso(t), "exit_time": iso(t),
-                        "days_held": held, "pnl_usd": round(p["net_usd"], 2), "pnl_pct": round(p["net_pct"], 3),
-                        "cost_usd": round(p["cost_usd"], 2), "r_multiple": round(p["r"], 2),
-                        "equity_after": round(st["equity_cash"], 2)})
-    tg(f"{'✅' if won else '❌'} <b>平仓结算 ({'多单' if pos['side'] == 'LONG' else '空单'})</b> <code>{coin}</code>（模拟盘）\n"
-       f"平仓原因：{reason} · 持仓 {held} 天\n平仓价：<code>{fmt(px)}</code>\n"
-       f"扣除成本后净盈亏：<b>{p['net_usd']:+.2f} USD</b> ({p['net_pct']:+.2f}%)\n"
-       f"当前账户余额：${st['equity_cash']:,.2f} · 可用槽位：{st['slots']}")
+            rec.update({
+                "status": "WIN" if won else "LOSS",
+                "result": "WIN" if won else "LOSS",
+                "exit_reason": reason,
+                "exit_price": px,
+                "closed_at": iso(t),
+                "exit_time": iso(t),
+                "days_held": held,
+                "pnl_usd": round(p["net_usd"], 2),
+                "pnl_pct": round(p["net_pct"], 3),
+                "cost_usd": round(p["cost_usd"], 2),
+                "r_multiple": round(p["r"], 2),
+                "equity_after": round(st["equity_cash"], 2),
+            })
+    tg(
+        f"{'✅' if won else '❌'} <b>平仓结算 ({'多单' if pos['side'] == 'LONG' else '空单'})</b> <code>{coin}</code>（模拟盘）\n"
+        f"平仓原因：{reason} · 持仓 {held} 天\n"
+        f"平仓价：<code>{fmt(px)}</code>\n"
+        f"扣除成本后净盈亏：<b>{p['net_usd']:+.2f} USD</b> ({p['net_pct']:+.2f}%)\n"
+        f"当前账户余额：${st['equity_cash']:,.2f} · 可用槽位：{st['slots']}"
+    )
 
 
 # ───────────────────────── hourly: fills & stops ─────────────────────────
+
 def hourly(st, log, hour_end):
     coins = set(st["positions"]) | {o["coin"] for o in st["orders"]}
     for coin in sorted(coins):
@@ -159,7 +203,7 @@ def hourly(st, log, hour_end):
                 px = S.stop_hit(st["positions"][coin], bar)
                 if px is not None:
                     close_position(st, log, coin, px, "STOP", t + HOUR_MS)
-                continue
+                    continue
             for o in [o for o in st["orders"] if o["coin"] == coin]:
                 if not (o["valid_from"] <= t < o["expire_t"]):
                     continue
@@ -176,6 +220,7 @@ def hourly(st, log, hour_end):
 
 
 # ───────────────────────── daily: exits, scan, orders ─────────────────────────
+
 def daily(st, log, day_t, uni):
     expired = [o for o in st["orders"] if o["expire_t"] <= day_t]
     st["orders"] = [o for o in st["orders"] if o["expire_t"] > day_t]
@@ -213,8 +258,10 @@ def daily(st, log, day_t, uni):
     dd = (equity / st["peak_equity"] - 1) * 100
     if dd <= -HALT_DD_PCT and not st["halted"]:
         st["halted"] = True
-        tg(f"🛑 <b>Safety switch</b>: drawdown {dd:.1f}% (limit {HALT_DD_PCT}%). "
-           f"No new entries until you reset it. Open trades are still managed.")
+        tg(
+            f"🛑 <b>触发风控熔断</b>：当前回撤 {dd:.1f}%（上限 {HALT_DD_PCT}%）。"
+            f"在手动重置前将暂停开新仓，已有持仓仍会正常监控管理。"
+        )
 
     # new limit orders for the coming day
     rows = []
@@ -229,8 +276,7 @@ def daily(st, log, day_t, uni):
         import pandas as pd
         day = pd.DataFrame(rows)
         uni_set = S.rank_universe(day)
-        cand = day[day["coin"].isin(uni_set) & ~day["coin"].isin(list(st["positions"])) &
-                   (day["long_setup"] | day["short_setup"])].sort_values("dv30", ascending=False)
+        cand = day[day["coin"].isin(uni_set) & ~day["coin"].isin(list(st["positions"])) & (day["long_setup"] | day["short_setup"])].sort_values("dv30", ascending=False)
         capacity = st["slots"] - len(st["positions"])
         used = sum(p["notional"] for p in st["positions"].values())
         for _, r in cand.iterrows():
@@ -244,27 +290,38 @@ def daily(st, log, day_t, uni):
                 break
             f = feats[r["coin"]]
             last5 = f["close"].tail(D.EXIT_LOOKBACK)
-            o.update({"notional": n, "signal_t": int(r["t"]), "valid_from": day_t, "expire_t": day_t + DAY_MS,
-                      "tp_level": float(last5.max() if o["side"] == "LONG" else last5.min()),
-                      "rsi": float(r["rsi"]), "ret20": float(r["ret20"]), "atr_pct": float(r["atr"] / r["close"] * 100),
-                      "signal_close": float(r["close"])})
-            tg(f"📝 <b>{o['side']} LIMIT ORDER</b> (paper · daily dip-in-trend)\n"
-               f"Pair: <code>{o['coin']}</code> perp (Hyperliquid)\n"
-               f"Limit entry: <code>{fmt(o['limit'])}</code> (last close {fmt(o['signal_close'])})\n"
-               f"SL: <code>{fmt(o['stop'])}</code> ({(o['stop'] - o['limit']) / o['limit'] * 100:+.1f}% from entry)\n"
-               f"TP: {tp_rule(o['side'], o['tp_level'])}\n"
-               f"Time exit: {D.TIME_STOP_DAYS} days after fill\n"
-               f"Size: ${n:,.2f} = {n / o['limit']:.6g} {o['coin']} · Risk if SL hit: ${n * o['stop_pct'] / 100:,.2f}\n"
-               f"Setup: RSI-3 {o['rsi']:.1f} | 20d {o['ret20'] * 100:+.1f}% | {'above' if o['side'] == 'LONG' else 'below'} SMA100 | ATR {o['atr_pct']:.1f}%\n"
-               f"Valid until {iso(day_t + DAY_MS)[:16].replace('T', ' ')} UTC; cancelled if not filled")
+            o.update({
+                "notional": n,
+                "signal_t": int(r["t"]),
+                "valid_from": day_t,
+                "expire_t": day_t + DAY_MS,
+                "tp_level": float(last5.max() if o["side"] == "LONG" else last5.min()),
+                "rsi": float(r["rsi"]),
+                "ret20": float(r["ret20"]),
+                "atr_pct": float(r["atr"] / r["close"] * 100),
+                "signal_close": float(r["close"]),
+            })
+            tg(
+                f"📝 <b>新增{'做多' if o['side'] == 'LONG' else '做空'}限价单 ({o['side']})</b>（模拟盘 · 日线趋势回调）\n"
+                f"交易对：<code>{o['coin']}</code> 永续合约 (Hyperliquid)\n"
+                f"限价挂单：<code>{fmt(o['limit'])}</code>（前日收盘 {fmt(o['signal_close'])}）\n"
+                f"硬止损：<code>{fmt(o['stop'])}</code>（距入场 {(o['stop'] - o['limit']) / o['limit'] * 100:+.1f}%）\n"
+                f"动态止盈：{tp_rule(o['side'], o['tp_level'])}\n"
+                f"时间止损：成交后 {D.TIME_STOP_DAYS} 天\n"
+                f"仓位名义价值：${n:,.2f} = {n / o['limit']:.6g} {o['coin']} · 扫损最大风险：${n * o['stop_pct'] / 100:,.2f}\n"
+                f"信号参数：RSI-3 {o['rsi']:.1f} | 20日涨跌 {o['ret20'] * 100:+.1f}% | {'位于' if o['side'] == 'LONG' else '低于'} SMA100 | ATR {o['atr_pct']:.1f}%\n"
+                f"挂单有效期至 {iso(day_t + DAY_MS)[:16].replace('T', ' ')} UTC，未成交将自动撤销"
+            )
             st["orders"].append(o)
             placed.append(o)
             used += n
             capacity -= 1
 
-    lines = [f"📊 <b>Daily summary</b> ({iso(day_t)[:10]}, paper · {S.VERSION})",
-             f"Account: <b>${equity:,.2f}</b> (cash ${st['equity_cash']:,.2f}) · drawdown {dd:.1f}%",
-             f"Slots: {len(st['positions'])}/{st['slots']}" + (" · 🛑 HALTED" if st["halted"] else "")]
+    lines = [
+        f"📊 <b>每日交易汇总</b>（{iso(day_t)[:10]}，模拟盘 · {S.VERSION}）",
+        f"账户总净值：<b>${equity:,.2f}</b>（可用现金 ${st['equity_cash']:,.2f}）· 当前回撤 {dd:.1f}%",
+        f"仓位槽位：{len(st['positions'])}/{st['slots']}" + (" · 🛑 已熔断暂停" if st["halted"] else ""),
+    ]
     for coin, p in st["positions"].items():
         m = marks.get(coin) or p["entry"]
         ch = ((m - p["entry"]) / p["entry"] if p["side"] == "LONG" else (p["entry"] - m) / p["entry"]) * 100
@@ -273,14 +330,19 @@ def daily(st, log, day_t, uni):
             last5 = f["close"].tail(D.EXIT_LOOKBACK)
             p["tp_level"] = float(last5.max() if p["side"] == "LONG" else last5.min())
         days = int((day_t - (p["fill_t"] // DAY_MS) * DAY_MS) // DAY_MS) - 1
-        lines.append(f"• {p['side']} {coin}: {ch:+.1f}% (${p['notional'] * ch / 100:+.2f}) · entry {fmt(p['entry'])} · SL {fmt(p['stop'])}"
-                     f" · TP close {'>' if p['side'] == 'LONG' else '<'} {fmt(p['tp_level']) if p.get('tp_level') else 'n/a'}"
-                     f" · day {max(days, 0)}/{D.TIME_STOP_DAYS}")
-    lines.append(f"New limit orders: {len(placed)}" + (" — " + ", ".join(f"{o['side'][0]} {o['coin']} @ {fmt(o['limit'])}" for o in placed) if placed else ""))
+        lines.append(
+            f"• {'多' if p['side'] == 'LONG' else '空'} {coin}：{ch:+.1f}% (${p['notional'] * ch / 100:+.2f}) · 入场 {fmt(p['entry'])} · 止损 {fmt(p['stop'])}"
+            f" · 止盈收盘 {'>' if p['side'] == 'LONG' else '<'} {fmt(p['tp_level']) if p.get('tp_level') else '暂无'}"
+            f" · 持仓第 {max(days, 0)}/{D.TIME_STOP_DAYS} 天"
+        )
+    lines.append(
+        f"今日新挂限价单：{len(placed)}"
+        + (" — " + ", ".join(f"{'多' if o['side'] == 'LONG' else '空'} {o['coin']} @ {fmt(o['limit'])}" for o in placed) if placed else "")
+    )
     if expired:
-        lines.append(f"Expired unfilled: {', '.join(o['coin'] for o in expired)}")
+        lines.append(f"已过期未成交撤单：{', '.join(o['coin'] for o in expired)}")
     top = live.head(5)
-    lines.append("Top 24h volume: " + ", ".join(f"{c} ${v / 1e6:,.0f}M" for c, v in zip(top["coin"], top["day_ntl_vlm"])))
+    lines.append("24h 成交额前 5：" + ", ".join(f"{c} ${v / 1e6:,.0f}M" for c, v in zip(top["coin"], top["day_ntl_vlm"])))
     tg("\n".join(lines))
     st["last_daily_t"] = day_t
 
@@ -328,9 +390,9 @@ def process_close_requests(st, log):
             close_position(st, log, coin, float(px), "MANUAL", when)
         elif any(o["coin"] == coin for o in st["orders"]):
             st["orders"] = [o for o in st["orders"] if o["coin"] != coin]
-            tg(f"🗑️ <b>Order cancelled</b> <code>{coin}</code> (paper, manual from {who})")
+            tg(f"🗑️ <b>挂单已撤销</b> <code>{coin}</code>（模拟盘，来源：{who}）")
         else:
-            tg(f"ℹ️ Close request for <code>{coin or '?'}</code> ignored: no open trade or order (from {who})")
+            tg(f"ℹ️ 忽略 <code>{coin or '?'}</code> 的平仓请求：当前无对应持仓或挂单（来源：{who}）")
         os.remove(fp)
 
 
@@ -338,9 +400,11 @@ def main():
     st = load(STATE_FILE, {})
     if st.get("strategy") != S.VERSION:
         st = new_state()
-        tg(f"🤖 <b>Hermes {S.VERSION} started</b> (paper only, Hyperliquid data)\n"
-           f"Start balance ${D.START_EQUITY:,.0f} · {D.SLOTS_START} slots · {D.RISK_PCT}% risk per trade\n"
-           f"Daily summary after each 00:00 UTC close; alerts on fills and exits.")
+        tg(
+            f"🤖 <b>Hermes {S.VERSION} 已启动</b>（仅模拟盘，Hyperliquid 行情数据）\n"
+            f"初始资金 ${D.START_EQUITY:,.0f} · 最大槽位 {D.SLOTS_START} 个 · 单笔风险 {D.RISK_PCT}%\n"
+            f"每日 00:00 UTC 收盘后发送汇总战报；成交及平仓将实时推送。"
+        )
     st["slots"] = min(max(st.get("slots", D.SLOTS_START), D.SLOTS_MIN), D.SLOTS_MAX)  # apply slot-rule changes
     log = load(LOG_FILE, [])
     t = now_ms()
@@ -361,7 +425,7 @@ def main():
             MJL.daily(st, log, day_t, dict(zip(uni["coin"], uni["mark"])), tg)
     except Exception:
         traceback.print_exc()
-        tg("⚠️ Hermes v12 run error — check the Actions log")
+        tg("⚠️ Hermes v12 运行报错 — 请前往 GitHub Actions 查看日志")
     # information-only alerts; isolated so a failure here can never affect trading
     try:
         if HU.due(st, t):
