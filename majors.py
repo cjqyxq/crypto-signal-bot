@@ -26,7 +26,7 @@ class M:
     ATR_N = 14
     INIT_STOP_ATR = 2.0
     TRAIL_ATR = 3.0
-    RISK_PCT = 1.0
+    RISK_PCT = 5.0
     MAX_LEVERAGE = 3.0
     TAKER_FEE_PCT = 0.045
     SLIPPAGE_PCT = 0.05
