@@ -112,7 +112,7 @@ def open_position(st, log, o, fill, t):
     qty = o["notional"] / fill
     risk = o["notional"] * abs(fill - o["stop"]) / fill
     stop_dist = (o["stop"] - fill) / fill * 100
-tg(f"⚡ <b>{'做多' if o['side'] == 'LONG' else '做空'}成交 ({o['side']})</b>（模拟盘 · 日线趋势回调）\n"
+    tg(f"⚡ <b>{'做多' if o['side'] == 'LONG' else '做空'}成交 ({o['side']})</b>（模拟盘 · 日线趋势回调）\n"
        f"交易对：<code>{o['coin']}</code> 永续合约 (Hyperliquid)\n"
        f"成交价：<code>{fmt(fill)}</code>\n"
        f"硬止损：<code>{fmt(o['stop'])}</code> ({stop_dist:+.1f}%)\n"
@@ -137,10 +137,10 @@ def close_position(st, log, coin, px, reason, t):
                         "days_held": held, "pnl_usd": round(p["net_usd"], 2), "pnl_pct": round(p["net_pct"], 3),
                         "cost_usd": round(p["cost_usd"], 2), "r_multiple": round(p["r"], 2),
                         "equity_after": round(st["equity_cash"], 2)})
-    tg(f"{'✅' if won else '❌'} <b>CLOSED {pos['side']}</b> <code>{coin}</code> (paper)\n"
-       f"Reason: {reason} · {held} day(s)\nExit: <code>{fmt(px)}</code>\n"
-       f"P&L after costs: <b>{p['net_usd']:+.2f} USD</b> ({p['net_pct']:+.2f}%)\n"
-       f"Account: ${st['equity_cash']:,.2f} · Slots now {st['slots']}")
+    tg(f"{'✅' if won else '❌'} <b>平仓结算 ({'多单' if pos['side'] == 'LONG' else '空单'})</b> <code>{coin}</code>（模拟盘）\n"
+       f"平仓原因：{reason} · 持仓 {held} 天\n平仓价：<code>{fmt(px)}</code>\n"
+       f"扣除成本后净盈亏：<b>{p['net_usd']:+.2f} USD</b> ({p['net_pct']:+.2f}%)\n"
+       f"当前账户余额：${st['equity_cash']:,.2f} · 可用槽位：{st['slots']}")
 
 
 # ───────────────────────── hourly: fills & stops ─────────────────────────
