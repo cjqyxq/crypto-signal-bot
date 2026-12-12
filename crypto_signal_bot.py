@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """
 crypto_signal_bot.py — Hermes v12 daily dip-in-trend, PAPER trading on Hyperliquid data.
-
 Runs every hour (GitHub Actions):
-  * hourly:  replays the last closed 1h candles to fill paper limit orders and
-             trigger stops (stop checked before anything else in a candle).
-  * daily:   after each daily close (00:00 UTC): exit checks (bounce / time stop),
-             scan of the most liquid perps, new limit orders, daily summary, safety switch.
-
+  * hourly:  replays the last closed 1h candles to fill paper limit orders and trigger stops
+             (stop checked before anything else in a candle).
+  * daily:   after each daily close (00:00 UTC): exit checks (bounce / time stop), scan of
+             the most liquid perps, new limit orders, daily summary, safety switch.
 Rules live in strategy_daily.py (shared with backtest_daily.py).
 No account or API key is needed for paper mode.
 """
@@ -17,9 +15,7 @@ import os
 import time
 import traceback
 from datetime import datetime, timezone
-
 import requests
-
 import hl_data as H
 import majors_live as MJL
 import heads_up as HU
@@ -30,13 +26,13 @@ DAY_MS, HOUR_MS = S.DAY_MS, H.HOUR_MS
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOG_FILE = os.path.join(HERE, "signals_log.json")
 STATE_FILE = os.path.join(HERE, "bot_state.json")
-REQ_DIR = os.path.join(HERE, "close_requests")   # manual close requests from the web tracker
+REQ_DIR = os.path.join(HERE, "close_requests")  # manual close requests from the web tracker
 
 TG_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TG_CHAT = os.getenv("TELEGRAM_CHAT_ID", "") or "5515185305"  # same fallback chat as v10
 
-SCAN_TOP_BY_24H_VOLUME = 60     # pre-filter before ranking by 30-day volume
-HALT_DD_PCT = 25.0              # safety switch: stop new entries beyond this drawdown
+SCAN_TOP_BY_24H_VOLUME = 60  # pre-filter before ranking by 30-day volume
+HALT_DD_PCT = 25.0  # safety switch: stop new entries beyond this drawdown
 VENUE = "Hyperliquid (paper)"
 
 
@@ -111,7 +107,6 @@ def new_state():
 
 
 # ───────────────────────── trade bookkeeping ─────────────────────────
-
 def open_position(st, log, o, fill, t):
     pos = {**o, "entry": fill, "fill_t": int(t)}
     pos["id"] = f"{datetime.fromtimestamp(t / 1000, tz=timezone.utc):%Y%m%d-%H}-{o['coin']}-{o['side'][0]}"
@@ -149,7 +144,11 @@ def open_position(st, log, o, fill, t):
         f"动态止盈：{tp_rule(o['side'], o.get('tp_level'))}\n"
         f"时间止损：若未触发止盈止损，将于 {time_exit_iso(t)} 自动平仓\n"
         f"仓位名义价值：${o['notional']:,.2f} = {qty:.6g} {o['coin']} · 扫损最大风险：${risk:,.2f}（占账户 {D.RISK_PCT:g}%）\n"
-        + (f"信号参数：RSI-3 {o['rsi']:.1f} | 20日涨跌 {o['ret20'] * 100:+.1f}% | {'位于' if o['side'] == 'LONG' else '低于'} SMA100 | ATR {o['atr_pct']:.1f}%\n" if "rsi" in o else "")
+        + (
+            f"信号参数：RSI-3 {o['rsi']:.1f} | 20日涨跌 {o['ret20'] * 100:+.1f}% | {'位于' if o['side'] == 'LONG' else '低于'} SMA100 | ATR {o['atr_pct']:.1f}%\n"
+            if "rsi" in o
+            else ""
+        )
         + f"已用槽位：{len(st['positions'])} / {st['slots']}"
     )
 
@@ -187,7 +186,6 @@ def close_position(st, log, coin, px, reason, t):
 
 
 # ───────────────────────── hourly: fills & stops ─────────────────────────
-
 def hourly(st, log, hour_end):
     coins = set(st["positions"]) | {o["coin"] for o in st["orders"]}
     for coin in sorted(coins):
@@ -220,7 +218,6 @@ def hourly(st, log, hour_end):
 
 
 # ───────────────────────── daily: exits, scan, orders ─────────────────────────
-
 def daily(st, log, day_t, uni):
     expired = [o for o in st["orders"] if o["expire_t"] <= day_t]
     st["orders"] = [o for o in st["orders"] if o["expire_t"] > day_t]
@@ -271,12 +268,17 @@ def daily(st, log, day_t, uni):
         r = f.iloc[-1].copy()
         r["coin"] = coin
         rows.append(r)
+
     placed = []
     if rows and not st["halted"]:
         import pandas as pd
         day = pd.DataFrame(rows)
         uni_set = S.rank_universe(day)
-        cand = day[day["coin"].isin(uni_set) & ~day["coin"].isin(list(st["positions"])) & (day["long_setup"] | day["short_setup"])].sort_values("dv30", ascending=False)
+        cand = day[
+            day["coin"].isin(uni_set)
+            & ~day["coin"].isin(list(st["positions"]))
+            & (day["long_setup"] | day["short_setup"])
+        ].sort_values("dv30", ascending=False)
         capacity = st["slots"] - len(st["positions"])
         used = sum(p["notional"] for p in st["positions"].values())
         for _, r in cand.iterrows():
@@ -412,7 +414,7 @@ def main():
     day_t = (t // DAY_MS) * DAY_MS
     uni = None
     try:
-        process_close_requests(st, log)          # first: a click is honoured at its own price
+        process_close_requests(st, log)  # first: a click is honoured at its own price
         if hour_end > st["last_hour_t"]:
             hourly(st, log, hour_end)
         if hour_end > MJL.state(st, t)["last_hour_t"]:
