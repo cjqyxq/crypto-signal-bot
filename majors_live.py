@@ -1,18 +1,19 @@
 """
 majors_live.py — PAPER trading of the majors module (BTC/ETH/SOL/BNB daily trend-following).
-
-Rules: majors.py (same code as the backtest). Live differences, set by the user on 2026-12-03:
+Rules: majors.py (same code as the backtest).
+Live differences, set by the user on 2026-12-03:
   * fixed $300 notional per trade (no risk-based sizing, no total money cap); one trade per coin.
 Flow (called from crypto_signal_bot.py on every run):
-  * hourly(): checks each open position's stop against the closed 1h candles (stop order fills at the
-    stop, or at the candle open if it gapped through).
-  * daily(): after each 00:00 UTC close: trail stops (3 ATR behind the best close), then new entries
-    on 20-day closing breakouts in the SMA100 direction, filled at the current price.
+  * hourly(): checks each open position's stop against the closed 1h candles
+              (stop order fills at the stop, or at the candle open if it gapped through).
+  * daily(): after each 00:00 UTC close: trail stops (3 ATR behind the best close),
+             then new entries on 20-day closing breakouts in the SMA100 direction,
+             filled at the current price.
   * close(): manual close from the tracker (exit reason MANUAL).
 State lives in bot_state.json["majors"]; trades go to signals_log.json with strategy "majors-trend".
 """
-from datetime import datetime, timezone
 
+from datetime import datetime, timezone
 import hl_data as H
 import majors as MJ
 from majors import M
@@ -57,14 +58,28 @@ def _close(m, log, coin, px, reason, t, tg):
     won = net > 0
     for rec in log:
         if rec.get("id") == p["id"]:
-            rec.update({"status": "WIN" if won else "LOSS", "result": "WIN" if won else "LOSS", "exit_reason": reason,
-                        "exit_price": px, "closed_at": _iso(t), "exit_time": _iso(t), "days_held": days,
-                        "pnl_usd": round(net, 2), "pnl_pct": round(pct, 3), "cost_usd": round(cost, 2),
-                        "r_multiple": round(r, 2), "sl": p["stop"]})
-    tg(f"{'✅' if won else '❌'} <b>MAJORS CLOSED {p['side']}</b> <code>{coin}</code> (paper)\n"
-       f"Reason: {reason} · {days} day(s)\nEntry <code>{_fmt(p['entry'])}</code> → exit <code>{_fmt(px)}</code>\n"
-       f"P&L after costs: <b>{net:+.2f} USD</b> ({pct:+.2f}%, {r:+.2f}R)\n"
-       f"Majors realised total: ${m['realized']:+,.2f}")
+            rec.update({
+                "status": "WIN" if won else "LOSS",
+                "result": "WIN" if won else "LOSS",
+                "exit_reason": reason,
+                "exit_price": px,
+                "closed_at": _iso(t),
+                "exit_time": _iso(t),
+                "days_held": days,
+                "pnl_usd": round(net, 2),
+                "pnl_pct": round(pct, 3),
+                "cost_usd": round(cost, 2),
+                "r_multiple": round(r, 2),
+                "sl": p["stop"],
+            })
+    side_cn = "做多" if p["side"] == "LONG" else "做空"
+    tg(
+        f"{'✅' if won else '❌'} <b>主流币已平仓（{side_cn} · {p['side']}）</b> <code>{coin}</code>（模拟盘）\n"
+        f"平仓原因：{reason} · 持仓 {days} 天\n"
+        f"入场价 <code>{_fmt(p['entry'])}</code> → 出场价 <code>{_fmt(px)}</code>\n"
+        f"扣费后盈亏：<b>{net:+.2f} USD</b>（{pct:+.2f}%，{r:+.2f}R）\n"
+        f"主流币累计已实现盈亏：${m['realized']:+,.2f}"
+    )
 
 
 def hourly(st, log, hour_end, tg):
@@ -116,41 +131,79 @@ def daily(st, log, day_t, marks, tg):
             for rec in log:
                 if rec.get("id") == p["id"]:
                     rec["sl"] = p["stop"]
-            lines.append(f"• {p['side']} {coin}: {ch:+.1f}% (${p['notional'] * ch / 100:+.2f}) · entry {_fmt(p['entry'])}"
-                         f" · trail stop {_fmt(p['stop'])} · day {int((day_t - p['fill_t']) // DAY_MS)}")
+            side_cn = "做多" if p["side"] == "LONG" else "做空"
+            lines.append(
+                f"• {side_cn}（{p['side']}） {coin}：{ch:+.1f}%（${p['notional'] * ch / 100:+.2f}）· 入场 {_fmt(p['entry'])}"
+                f" · 移动止损 {_fmt(p['stop'])} · 第 {int((day_t - p['fill_t']) // DAY_MS)} 天"
+            )
             continue
         if not (row["long_sig"] or row["short_sig"]):
-            trend = "up" if close > row["sma"] else "down"
-            lines.append(f"• {coin}: no entry (trend {trend}; 20-day range {_fmt(row['lo'])}–{_fmt(row['hi'])}, close {_fmt(close)})")
+            trend_cn = "向上" if close > row["sma"] else "向下"
+            lines.append(
+                f"• {coin}：暂不入场（趋势{trend_cn}；20日区间 {_fmt(row['lo'])}–{_fmt(row['hi'])}，收盘价 {_fmt(close)}）"
+            )
             continue
         side = "LONG" if row["long_sig"] else "SHORT"
+        side_cn = "做多" if side == "LONG" else "做空"
         px = float(marks.get(coin) or close)
         dist = M.INIT_STOP_ATR * atr
         stop = px - dist if side == "LONG" else px + dist
-        pos = {"side": side, "entry": px, "stop": stop, "notional": NOTIONAL, "risk_usd": NOTIONAL * dist / px,
-               "best": px, "fill_t": day_t, "id": f"{datetime.fromtimestamp(day_t / 1000, tz=timezone.utc):%Y%m%d}-{coin}-M{side[0]}"}
+        pos = {
+            "side": side,
+            "entry": px,
+            "stop": stop,
+            "notional": NOTIONAL,
+            "risk_usd": NOTIONAL * dist / px,
+            "best": px,
+            "fill_t": day_t,
+            "id": f"{datetime.fromtimestamp(day_t / 1000, tz=timezone.utc):%Y%m%d}-{coin}-M{side[0]}",
+        }
         m["positions"][coin] = pos
-        log.append({"id": pos["id"], "strategy": VERSION, "time": _iso(day_t), "pair": f"{coin}/USD",
-                    "exchange": "Hyperliquid (paper)", "direction": side, "style": "MAJORS_TREND", "entry": px, "sl": stop,
-                    "tp1": None, "tp_main": None, "notional": NOTIONAL, "risk_pct": round(dist / px * 100, 2),
-                    "capital": NOTIONAL, "status": "OPEN", "result": None, "exit_price": None, "pnl_usd": None,
-                    "closed_at": None, "exit_time": None})
+        log.append({
+            "id": pos["id"],
+            "strategy": VERSION,
+            "time": _iso(day_t),
+            "pair": f"{coin}/USD",
+            "exchange": "Hyperliquid (paper)",
+            "direction": side,
+            "style": "MAJORS_TREND",
+            "entry": px,
+            "sl": stop,
+            "tp1": None,
+            "tp_main": None,
+            "notional": NOTIONAL,
+            "risk_pct": round(dist / px * 100, 2),
+            "capital": NOTIONAL,
+            "status": "OPEN",
+            "result": None,
+            "exit_price": None,
+            "pnl_usd": None,
+            "closed_at": None,
+            "exit_time": None,
+        })
         new.append(coin)
-        tg(f"🏛️ <b>MAJORS {side} OPENED</b> (paper · trend-following)\n"
-           f"Pair: <code>{coin}</code> perp (Hyperliquid)\n"
-           f"Entry: <code>{_fmt(px)}</code> (market, after the daily close)\n"
-           f"SL: <code>{_fmt(stop)}</code> ({(stop - px) / px * 100:+.1f}%), then trails {M.TRAIL_ATR:g} ATR behind the best close\n"
-           f"TP: none — the trailing stop exits; no time limit\n"
-           f"Size: ${NOTIONAL:,.0f} = {NOTIONAL / px:.6g} {coin} · Loss if first SL hit: ${NOTIONAL * dist / px:,.2f}\n"
-           f"Why: close {'above the 20-day high' if side == 'LONG' else 'below the 20-day low'} "
-           f"({_fmt(row['hi'] if side == 'LONG' else row['lo'])}), trend {'above' if side == 'LONG' else 'below'} SMA100 ({_fmt(row['sma'])})")
+        breakout_cn = "突破 20 日高点" if side == "LONG" else "跌破 20 日低点"
+        sma_cn = "位于 SMA100 上方" if side == "LONG" else "位于 SMA100 下方"
+        tg(
+            f"🏛️ <b>主流币已开仓（{side_cn} · {side}）</b>（模拟盘 · 趋势跟踪）\n"
+            f"交易对：<code>{coin}</code> 永续合约（Hyperliquid）\n"
+            f"入场价：<code>{_fmt(px)}</code>（日线收盘后市价成交）\n"
+            f"初始止损：<code>{_fmt(stop)}</code>（{(stop - px) / px * 100:+.1f}%），随后按最佳收盘价回撤 {M.TRAIL_ATR:g} ATR 移动止损\n"
+            f"止盈：无固定止盈 — 由移动止损离场；无持仓时间限制\n"
+            f"仓位规模：${NOTIONAL:,.0f} = {NOTIONAL / px:.6g} {coin} · 触发初始止损预估亏损：${NOTIONAL * dist / px:,.2f}\n"
+            f"触发原因：收盘价{breakout_cn}"
+            f"（{_fmt(row['hi'] if side == 'LONG' else row['lo'])}），趋势{sma_cn}（{_fmt(row['sma'])}）"
+        )
     unreal = 0.0
     for coin, p in m["positions"].items():
         px = float(marks.get(coin) or p["entry"])
         unreal += p["notional"] * ((px - p["entry"]) / p["entry"] if p["side"] == "LONG" else (p["entry"] - px) / p["entry"])
-    tg(f"🏛️ <b>Majors daily</b> ({_iso(day_t)[:10]}, paper · $300 per trade)\n"
-       f"Open: {len(m['positions'])}/4 · open P&L ${unreal:+,.2f} · realised ${m['realized']:+,.2f}\n" + "\n".join(lines)
-       + (f"\nNew today: {', '.join(new)}" if new else ""))
+    tg(
+        f"🏛️ <b>主流币日报</b>（{_iso(day_t)[:10]}，模拟盘 · 单笔 ${NOTIONAL:,.0f}）\n"
+        f"当前持仓：{len(m['positions'])}/4 · 浮动盈亏 ${unreal:+,.2f} · 已实现盈亏 ${m['realized']:+,.2f}\n"
+        + "\n".join(lines)
+        + (f"\n今日新增：{', '.join(new)}" if new else "")
+    )
     m["last_daily_t"] = day_t
 
 
