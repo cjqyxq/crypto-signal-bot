@@ -36,19 +36,19 @@ TARGETS = {
 #  Data loading
 # ═══════════════════════════════════════════
 def load_signals():
-    with open(SIGNAL_LOG) as f:
+    with open(SIGNAL_LOG, encoding="utf-8") as f:
         return json.load(f)
 
 
 def load_json(path, default):
     if os.path.exists(path):
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
     return default
 
 
 def save_json(path, data):
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
 
 
@@ -361,7 +361,7 @@ def main():
 
     # Build and send report
     report = build_report(stats, prev_stats, severity, adjustments, config_history)
-    with open(TG_TOKEN) as f:
+    with open(TG_TOKEN, encoding="utf-8") as f:
         token = f.read().strip()
     url = f"https://api.telegram.org/bot{token}/sendMessage"
     MAX_LEN = 4096
