@@ -24,7 +24,7 @@ TG_TOKEN_FILE       = os.path.join(SCRIPT_DIR, ".tg_token")
 
 # Read token from file (fallback to env var HERMESBOT for compatibility)
 if os.path.exists(TG_TOKEN_FILE):
-    with open(TG_TOKEN_FILE) as _tf:
+    with open(TG_TOKEN_FILE, encoding="utf-8") as _tf:
         HERMES_BOT_TOKEN = _tf.read().strip()
 else:
     HERMES_BOT_TOKEN = os.getenv("HERMESBOT", "")
@@ -126,7 +126,7 @@ def validate_signals():
         print(f"[INFO] No signal log found at {SIGNAL_LOG_FILE}")
         return
 
-    with open(SIGNAL_LOG_FILE, "r") as f:
+    with open(SIGNAL_LOG_FILE, "r", encoding="utf-8") as f:
         signals = json.load(f)
 
     updated = False
@@ -298,7 +298,7 @@ def validate_signals():
                       f"Entry: {entry} | SL: {sl} | TP: {tp} | Current: {current_price}")
 
     if updated:
-        with open(SIGNAL_LOG_FILE, "w") as f:
+        with open(SIGNAL_LOG_FILE, "w", encoding="utf-8") as f:
             json.dump(signals, f, indent=2)
         print(f"[INFO] signals_log.json updated.")
     else:
