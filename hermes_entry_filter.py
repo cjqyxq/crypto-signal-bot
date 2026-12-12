@@ -59,20 +59,20 @@ MAX_CONCURRENT_OPEN = 3  # max concurrent open positions
 
 def load_signals():
     if os.path.exists(SIGNAL_LOG):
-        with open(SIGNAL_LOG) as f:
+        with open(SIGNAL_LOG, encoding="utf-8") as f:
             return json.load(f)
     return []
 
 
 def load_filter_log():
     if os.path.exists(FILTER_LOG):
-        with open(FILTER_LOG) as f:
+        with open(FILTER_LOG, encoding="utf-8") as f:
             return json.load(f)
     return {"blocked_signals": [], "filter_stats": {"total_checked": 0, "passed": 0, "blocked": 0, "reasons": {}}}
 
 
 def save_filter_log(log):
-    with open(FILTER_LOG, "w") as f:
+    with open(FILTER_LOG, "w", encoding="utf-8") as f:
         json.dump(log, f, indent=2)
 
 
