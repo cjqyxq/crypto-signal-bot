@@ -28,7 +28,7 @@ def _read_token(*env_names, file_path=None):
         if v:
             return v.strip()
     if file_path and os.path.exists(file_path):
-        with open(file_path) as f:
+        with open(file_path, encoding="utf-8") as f:
             return f.read().strip()
     return ""
 
