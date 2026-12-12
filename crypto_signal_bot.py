@@ -46,14 +46,14 @@ def iso(ms):
 
 def load(path, default):
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
     except Exception:
         return default
 
 
 def save(path, obj):
-    with open(path + ".tmp", "w") as f:
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
         json.dump(obj, f, indent=2)
     os.replace(path + ".tmp", path)
 
