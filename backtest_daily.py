@@ -7,21 +7,22 @@ Phases (anti-overfitting):
          cutoff is never loaded into the strategy. Robustness grid runs here.
   final  Runs once on everything; only trades filled on/after the cutoff are judged.
 
-Pass criteria (final period): >= 50 trades, win rate >= 55%, profit factor >= 1.3,
->= 60% of months profitable, net profit > 0 after all costs, and the average trade
-beats 95% of random-timing trades (same coins, same trend filter, same exits & costs).
+Pass criteria (final period):
+  >= 50 trades, win rate >= 55%, profit factor >= 1.3, >= 60% of months profitable,
+  net profit > 0 after all costs, and the average trade beats 95% of random-timing
+  trades (same coins, same trend filter, same exits & costs).
 
-Usage: python backtest_daily.py --phase dev|final [--cutoff 2025-07-01]
+Usage:
+  python backtest_daily.py --phase dev|final [--cutoff 2025-07-01]
 """
+
 import argparse
 import json
 import os
 import time
 from contextlib import contextmanager
-
 import numpy as np
 import pandas as pd
-
 import strategy_daily as S
 from strategy_daily import D
 
@@ -87,9 +88,21 @@ def run_portfolio(days):
         p = S.close_pnl(pos, px, held)
         eq_cash += p["net_usd"]
         slots = S.next_slots(slots, p["net_usd"] > 0)
-        trades.append({"coin": coin, "side": pos["side"], "signal_t": pos["signal_t"], "fill_t": pos["fill_t"],
-                       "exit_t": t, "reason": reason, "entry": pos["entry"], "exit": px, "days": held,
-                       "notional": pos["notional"], "stop_pct": pos["stop_pct"], "equity_after": eq_cash, **p})
+        trades.append({
+            "coin": coin,
+            "side": pos["side"],
+            "signal_t": pos["signal_t"],
+            "fill_t": pos["fill_t"],
+            "exit_t": t,
+            "reason": reason,
+            "entry": pos["entry"],
+            "exit": px,
+            "days": held,
+            "notional": pos["notional"],
+            "stop_pct": pos["stop_pct"],
+            "equity_after": eq_cash,
+            **p,
+        })
 
     for k, t in enumerate(cal):
         day = days[t]
@@ -127,8 +140,7 @@ def run_portfolio(days):
                 continue
             row = day.loc[coin]
             c = float(row["close"])
-            unreal += pos["notional"] * ((c - pos["entry"]) / pos["entry"] if pos["side"] == "LONG"
-                                         else (pos["entry"] - c) / pos["entry"])
+            unreal += pos["notional"] * ((c - pos["entry"]) / pos["entry"] if pos["side"] == "LONG" else (pos["entry"] - c) / pos["entry"])
             if not pos["queued"]:
                 pos["queued"] = S.exit_signal(pos, row, k - pos["fill_k"])
             S.maybe_breakeven(pos, c)
@@ -148,8 +160,10 @@ def run_portfolio(days):
             if o is None:
                 continue
             if D.MAX_SAME_SIDE is not None:
-                same = sum(1 for p in positions.values() if p["side"] == o["side"]) + \
-                       sum(1 for x in orders if x["side"] == o["side"])
+                same = (
+                    sum(1 for p in positions.values() if p["side"] == o["side"])
+                    + sum(1 for x in orders if x["side"] == o["side"])
+                )
                 if same >= D.MAX_SAME_SIDE:
                     continue
             n = S.size_notional(equity, o["stop_pct"], used)
@@ -158,6 +172,7 @@ def run_portfolio(days):
             orders.append({**o, "notional": n, "signal_t": t})
             used += n
             capacity -= 1
+
     tr = pd.DataFrame(trades)
     cv = pd.DataFrame(curve, columns=["t", "equity", "cash", "open", "slots"])
     return tr, cv
@@ -197,8 +212,11 @@ def random_baseline(panel, trades, lo, hi, iters=30, seed=11):
         res = []
         for _, tr in trades.iterrows():
             f = by_coin[tr["coin"]]
-            trend = (f["close"] > f["sma"]) & (f["ret20"] > 0) if tr["side"] == "LONG" else \
-                    (f["close"] < f["sma"]) & (f["ret20"] < 0)
+            trend = (
+                (f["close"] > f["sma"]) & (f["ret20"] > 0)
+                if tr["side"] == "LONG"
+                else (f["close"] < f["sma"]) & (f["ret20"] < 0)
+            )
             idx = np.where(trend & (f["t"] >= lo) & (f["t"] < hi) & (f["bars"] >= D.MIN_HISTORY))[0]
             idx = idx[idx < len(f) - 2]
             for i in rng.permutation(idx)[:20]:
@@ -215,14 +233,20 @@ def random_baseline(panel, trades, lo, hi, iters=30, seed=11):
 def trade_stats(t):
     if t is None or len(t) == 0:
         return {"trades": 0}
-    w, l = t.loc[t.net_usd > 0, "net_usd"].sum(), -t.loc[t.net_usd <= 0, "net_usd"].sum()
+    w = t.loc[t.net_usd > 0, "net_usd"].sum()
+    l = -t.loc[t.net_usd <= 0, "net_usd"].sum()
     m = t.groupby(pd.to_datetime(t["exit_t"], unit="ms", utc=True).dt.strftime("%Y-%m"))["net_usd"].sum()
-    return {"trades": int(len(t)), "win_rate": round(float((t.net_usd > 0).mean() * 100), 1),
-            "avg_trade_pct": round(float(t.net_pct.mean()), 3), "avg_R": round(float(t.r.mean()), 3),
-            "profit_factor": round(float(w / l), 2) if l > 0 else None,
-            "net_usd": round(float(t.net_usd.sum()), 1),
-            "months_profitable_pct": round(float((m > 0).mean() * 100), 1), "months": int(len(m)),
-            "avg_days_held": round(float(t.days.mean()), 1)}
+    return {
+        "trades": int(len(t)),
+        "win_rate": round(float((t.net_usd > 0).mean() * 100), 1),
+        "avg_trade_pct": round(float(t.net_pct.mean()), 3),
+        "avg_R": round(float(t.r.mean()), 3),
+        "profit_factor": round(float(w / l), 2) if l > 0 else None,
+        "net_usd": round(float(t.net_usd.sum()), 1),
+        "months_profitable_pct": round(float((m > 0).mean() * 100), 1),
+        "months": int(len(m)),
+        "avg_days_held": round(float(t.days.mean()), 1),
+    }
 
 
 def curve_stats(cv):
@@ -230,11 +254,14 @@ def curve_stats(cv):
         return {}
     e = cv["equity"]
     yrs = max((cv.t.iloc[-1] - cv.t.iloc[0]) / DAY_MS / 365, 1e-9)
-    return {"start_equity": round(float(e.iloc[0]), 1), "end_equity": round(float(e.iloc[-1]), 1),
-            "return_pct": round(float((e.iloc[-1] / e.iloc[0] - 1) * 100), 1),
-            "cagr_pct": round(float(((e.iloc[-1] / e.iloc[0]) ** (1 / yrs) - 1) * 100), 1),
-            "max_drawdown_pct": round(float((e / e.cummax() - 1).min() * 100), 1),
-            "avg_open_positions": round(float(cv["open"].mean()), 2) if "open" in cv else None}
+    return {
+        "start_equity": round(float(e.iloc[0]), 1),
+        "end_equity": round(float(e.iloc[-1]), 1),
+        "return_pct": round(float((e.iloc[-1] / e.iloc[0] - 1) * 100), 1),
+        "cagr_pct": round(float(((e.iloc[-1] / e.iloc[0]) ** (1 / yrs) - 1) * 100), 1),
+        "max_drawdown_pct": round(float((e / e.cummax() - 1).min() * 100), 1),
+        "avg_open_positions": round(float(cv["open"].mean()), 2) if "open" in cv else None,
+    }
 
 
 def md(rows, cols):
@@ -257,8 +284,6 @@ def override(**kw):
 
 
 TCOLS = ["trades", "win_rate", "avg_trade_pct", "avg_R", "profit_factor", "net_usd", "months_profitable_pct", "avg_days_held"]
-
-
 RESEARCH_GRID = [
     ("v12 as deployed", {}),
     ("BTC filter SMA50", {"BTC_FILTER_SMA": 50}),
@@ -288,14 +313,16 @@ MAJORS_GRID = [
     ("trail 2 ATR", {"TRAIL_ATR": 2.0}),
     ("trail 4 ATR", {"TRAIL_ATR": 4.0}),
 ]
-
-
 LOCK_MAJORS = [("majors now (trail 3 ATR)", {})] + [
     (f"lock at +{x:g} ATR -> trail {y:g} ATR", {"LOCK_AT_ATR": x, "LOCK_TRAIL_ATR": y})
-    for x in (2.0, 3.0, 4.0) for y in (1.0, 1.5)]
+    for x in (2.0, 3.0, 4.0)
+    for y in (1.0, 1.5)
+]
 LOCK_V12 = [("v12 now (bounce exit)", {})] + [
     (f"lock at +{x:g} ATR -> trail {y:g} ATR", {"LOCK_AT_ATR": x, "LOCK_TRAIL_ATR": y})
-    for x in (1.0, 2.0) for y in (1.0, 1.5)]
+    for x in (1.0, 2.0)
+    for y in (1.0, 1.5)
+]
 
 
 def lock_research(data, cutoff_ms, out_dir):
@@ -312,18 +339,18 @@ def lock_research(data, cutoff_ms, out_dir):
 def profit_research(data, cutoff_ms, out_dir):
     """Profit-booking variants for v12 and majors, both windows (both already seen -> forward paper decides)."""
     import majors as MJ
-    cols = ["variant", "window", "trades", "win_rate", "avg_trade_pct", "profit_factor", "net_usd",
-            "months_profitable_pct", "return_pct", "max_dd_pct"]
+    cols = ["variant", "window", "trades", "win_rate", "avg_trade_pct", "profit_factor", "net_usd", "months_profitable_pct", "return_pct", "max_dd_pct"]
     rows = []
     for name, kw in PROFIT_GRID:
         with override(**kw):
-            _, d_dev = build_panel(data, cutoff_ms); t_dev, c_dev = run_portfolio(d_dev)
-            _, d_all = build_panel(data, None); t_all, c_all = run_portfolio(d_all)
+            _, d_dev = build_panel(data, cutoff_ms)
+            t_dev, c_dev = run_portfolio(d_dev)
+            _, d_all = build_panel(data, None)
+            t_all, c_all = run_portfolio(d_all)
         post = t_all[t_all.fill_t >= cutoff_ms] if len(t_all) else t_all
         for win, t, c in (("DEV", t_dev, c_dev), ("POST", post, c_all[c_all.t >= cutoff_ms])):
             cs = curve_stats(c)
-            rows.append({"variant": name, "window": win, **trade_stats(t), "return_pct": cs.get("return_pct"),
-                         "max_dd_pct": cs.get("max_drawdown_pct")})
+            rows.append({"variant": name, "window": win, **trade_stats(t), "return_pct": cs.get("return_pct"), "max_dd_pct": cs.get("max_drawdown_pct")})
     mrows = []
     first = min(int(data[c]["t"].min()) for c in MJ.COINS if c in data) + 120 * DAY_MS
     end = max(int(data[c]["t"].max()) for c in MJ.COINS if c in data) + DAY_MS
@@ -335,17 +362,20 @@ def profit_research(data, cutoff_ms, out_dir):
             for win, lo, hi in (("DEV", first, cutoff_ms), ("POST", cutoff_ms, end)):
                 t, c, _ = MJ.run(data, start_ms=lo, end_ms=hi)
                 cs = curve_stats(c[c.t >= lo])
-                mrows.append({"variant": name, "window": win, **trade_stats(t), "return_pct": cs.get("return_pct"),
-                              "max_dd_pct": cs.get("max_drawdown_pct")})
+                mrows.append({"variant": name, "window": win, **trade_stats(t), "return_pct": cs.get("return_pct"), "max_dd_pct": cs.get("max_drawdown_pct")})
         finally:
             for k, v in old.items():
                 setattr(MJ.M, k, v)
-    rep = [f"# Profit-booking variants ({pd.Timestamp.utcnow():%Y-%m-%d %H:%M} UTC)\n",
-           "Both windows were already used, so this is a comparison, not proof. A change should help in BOTH windows.\n",
-           "## v12 daily dip-in-trend (8 slots)\n" + md(rows, cols),
-           "\n## Majors module (BTC/ETH/SOL/BNB)\n" + md(mrows, cols)]
-    open(os.path.join(out_dir, "report.md"), "w").write("\n".join(rep))
-    json.dump({"v12": rows, "majors": mrows}, open(os.path.join(out_dir, "summary.json"), "w"), indent=2, default=str)
+    rep = [
+        f"# Profit-booking variants ({pd.Timestamp.utcnow():%Y-%m-%d %H:%M} UTC)\n",
+        "Both windows were already used, so this is a comparison, not proof. A change should help in BOTH windows.\n",
+        "## v12 daily dip-in-trend (8 slots)\n" + md(rows, cols),
+        "\n## Majors module (BTC/ETH/SOL/BNB)\n" + md(mrows, cols),
+    ]
+    with open(os.path.join(out_dir, "report.md"), "w", encoding="utf-8") as f:
+        f.write("\n".join(rep))
+    with open(os.path.join(out_dir, "summary.json"), "w", encoding="utf-8") as f:
+        json.dump({"v12": rows, "majors": mrows}, f, indent=2, default=str)
     print("\n".join(rep))
 
 
@@ -362,17 +392,18 @@ def research(data, cutoff_ms, out_dir):
         cpost = c_all[c_all.t >= cutoff_ms]
         for win, t, c in (("DEV 2023–Jun 2025", t_dev, c_dev), ("POST Jul 2025– (seen)", post, cpost)):
             cs = curve_stats(c)
-            rows.append({"variant": name, "window": win, **trade_stats(t),
-                         "return_pct": cs.get("return_pct"), "max_dd_pct": cs.get("max_drawdown_pct"),
-                         "avg_open": cs.get("avg_open_positions")})
-    cols = ["variant", "window", "trades", "win_rate", "avg_R", "profit_factor", "net_usd",
-            "months_profitable_pct", "return_pct", "max_dd_pct", "avg_open"]
-    rep = [f"# Rule variants — research ({pd.Timestamp.utcnow():%Y-%m-%d %H:%M} UTC)\n",
-           "DEV = clean development window. POST = the holdout already used once on 2026-11-24, so it is "
-           "**not independent proof**; a change counts only if it helps in BOTH windows and then in forward paper trading.\n",
-           md(rows, cols)]
-    open(os.path.join(out_dir, "report.md"), "w").write("\n".join(rep))
-    json.dump(rows, open(os.path.join(out_dir, "summary.json"), "w"), indent=2, default=str)
+            rows.append({"variant": name, "window": win, **trade_stats(t), "return_pct": cs.get("return_pct"), "max_dd_pct": cs.get("max_drawdown_pct"), "avg_open": cs.get("avg_open_positions")})
+    cols = ["variant", "window", "trades", "win_rate", "avg_R", "profit_factor", "net_usd", "months_profitable_pct", "return_pct", "max_dd_pct", "avg_open"]
+    rep = [
+        f"# Rule variants — research ({pd.Timestamp.utcnow():%Y-%m-%d %H:%M} UTC)\n",
+        "DEV = clean development window. POST = the holdout already used once on 2026-11-24, so it is "
+        "**not independent proof**; a change counts only if it helps in BOTH windows and then in forward paper trading.\n",
+        md(rows, cols),
+    ]
+    with open(os.path.join(out_dir, "report.md"), "w", encoding="utf-8") as f:
+        f.write("\n".join(rep))
+    with open(os.path.join(out_dir, "summary.json"), "w", encoding="utf-8") as f:
+        json.dump(rows, f, indent=2, default=str)
     print("\n".join(rep))
 
 
@@ -381,10 +412,12 @@ def majors_report(data, cutoff_ms, out_dir):
     first = min(int(data[c]["t"].min()) for c in MJ.COINS if c in data) + 120 * DAY_MS
     end = max(int(data[c]["t"].max()) for c in MJ.COINS if c in data) + DAY_MS
     fmt = lambda ms: pd.to_datetime(ms, unit="ms", utc=True).strftime("%Y-%m-%d")
-    rep = [f"# Majors module (BTC/ETH/SOL/BNB daily trend-following) — {pd.Timestamp.utcnow():%Y-%m-%d %H:%M} UTC\n",
-           "Rules fixed 2026-12-03 before testing (see majors.py). Separate $1,000 sleeve, 1% risk per trade.\n",
-           "POST window is untouched for this module. Pass = POST profit factor >= 1.3, net > 0, beats 95% of "
-           "random-timing runs (win rate is NOT a criterion: trend-following usually wins 35-45%).\n"]
+    rep = [
+        f"# Majors module (BTC/ETH/SOL/BNB daily trend-following) — {pd.Timestamp.utcnow():%Y-%m-%d %H:%M} UTC\n",
+        "Rules fixed 2026-12-03 before testing (see majors.py). Separate $1,000 sleeve, 1% risk per trade.\n",
+        "POST window is untouched for this module. Pass = POST profit factor >= 1.3, net > 0, beats 95% of "
+        "random-timing runs (win rate is NOT a criterion: trend-following usually wins 35-45%).\n",
+    ]
     rows, verdict = [], False
     for name, lo, hi in (("DEV", first, cutoff_ms), ("POST (untouched for this module)", cutoff_ms, end)):
         tr, cv, _ = MJ.run(data, start_ms=lo, end_ms=hi)
@@ -396,25 +429,30 @@ def majors_report(data, cutoff_ms, out_dir):
         base = MJ.random_baseline(data, tr, lo, hi) if len(tr) else []
         b95 = float(np.percentile(base, 95)) if base else None
         beats = bool(len(tr) and b95 is not None and st["avg_trade_pct"] > b95)
-        btc = data["BTC"]; bw = btc[(btc.t >= lo) & (btc.t < hi)]
-        rows.append({"window": f"{name} {fmt(lo)}→{fmt(hi - DAY_MS)}", **st, "return_pct": cs.get("return_pct"),
-                     "max_dd_pct": cs.get("max_drawdown_pct"),
-                     "random_avg_trade_pct": round(float(np.mean(base)), 3) if base else None,
-                     "random_95th_pct": round(b95, 3) if b95 is not None else None, "beats_random": beats,
-                     "btc_change_pct": round((bw.close.iloc[-1] / bw.close.iloc[0] - 1) * 100, 1) if len(bw) else None})
+        btc = data["BTC"]
+        bw = btc[(btc.t >= lo) & (btc.t < hi)]
+        rows.append({
+            "window": f"{name} {fmt(lo)}→{fmt(hi - DAY_MS)}",
+            **st,
+            "return_pct": cs.get("return_pct"),
+            "max_dd_pct": cs.get("max_drawdown_pct"),
+            "random_avg_trade_pct": round(float(np.mean(base)), 3) if base else None,
+            "random_95th_pct": round(b95, 3) if b95 is not None else None,
+            "beats_random": beats,
+            "btc_change_pct": round((bw.close.iloc[-1] / bw.close.iloc[0] - 1) * 100, 1) if len(bw) else None,
+        })
         if name.startswith("POST"):
             verdict = bool(len(tr) and (st["profit_factor"] or 0) >= 1.3 and st["net_usd"] > 0 and beats)
             post_tr = tr
-    cols = ["window", "trades", "win_rate", "avg_trade_pct", "avg_R", "profit_factor", "net_usd", "months_profitable_pct",
-            "return_pct", "max_dd_pct", "random_avg_trade_pct", "random_95th_pct", "beats_random", "btc_change_pct", "avg_days_held"]
+    cols = ["window", "trades", "win_rate", "avg_trade_pct", "avg_R", "profit_factor", "net_usd", "months_profitable_pct", "return_pct", "max_dd_pct", "random_avg_trade_pct", "random_95th_pct", "beats_random", "btc_change_pct", "avg_days_held"]
     rep.append(md(rows, cols))
     if len(post_tr):
-        rep.append("\n## POST trades\n" + md([{"coin": r.coin, "side": r.side, "entry_day": fmt(r.fill_t), "exit_day": fmt(r.exit_t),
-                                               "days": r.days, "net_pct": round(r.net_pct, 2), "R": round(r.r, 2)}
-                                              for r in post_tr.itertuples()], ["coin", "side", "entry_day", "exit_day", "days", "net_pct", "R"]))
+        rep.append("\n## POST trades\n" + md([{"coin": r.coin, "side": r.side, "entry_day": fmt(r.fill_t), "exit_day": fmt(r.exit_t), "days": r.days, "net_pct": round(r.net_pct, 2), "R": round(r.r, 2)} for r in post_tr.itertuples()], ["coin", "side", "entry_day", "exit_day", "days", "net_pct", "R"]))
     rep.append("\n## Verdict\n" + ("**PASS**\n" if verdict else "**FAIL**\n"))
-    open(os.path.join(out_dir, "report.md"), "w").write("\n".join(rep))
-    json.dump({"verdict": "PASS" if verdict else "FAIL", "windows": rows}, open(os.path.join(out_dir, "summary.json"), "w"), indent=2, default=str)
+    with open(os.path.join(out_dir, "report.md"), "w", encoding="utf-8") as f:
+        f.write("\n".join(rep))
+    with open(os.path.join(out_dir, "summary.json"), "w", encoding="utf-8") as f:
+        json.dump({"verdict": "PASS" if verdict else "FAIL", "windows": rows}, f, indent=2, default=str)
     print("\n".join(rep))
 
 
@@ -427,7 +465,6 @@ def main():
     out_dir = os.path.join(OUT, f"daily_{a.phase}")
     os.makedirs(out_dir, exist_ok=True)
     fmt = lambda ms: pd.to_datetime(ms, unit="ms", utc=True).strftime("%Y-%m-%d")
-
     data = load_all()
     if a.phase == "research":
         research(data, cutoff_ms, out_dir)
@@ -447,72 +484,79 @@ def main():
     lo, hi = (first, cutoff_ms) if a.phase == "dev" else (cutoff_ms, last + DAY_MS)
     judged = trades[(trades.fill_t >= lo) & (trades.fill_t < hi)] if len(trades) else trades
     cvj = cv[(cv.t >= lo) & (cv.t < hi)]
-
-    rep = [f"# Daily strategy backtest — {S.VERSION} — phase: {a.phase.upper()}\n",
-           f"Generated {pd.Timestamp.utcnow():%Y-%m-%d %H:%M} UTC · Hyperliquid daily candles · {len(data)} coins "
-           f"(top {D.TOP_N_VOLUME} by 30-day volume traded each day) · start ${D.START_EQUITY:,.0f}\n",
-           f"Costs: entry maker {D.MAKER_FEE_PCT}%, exit taker {D.TAKER_FEE_PCT}% + {D.SLIPPAGE_PCT}% slippage, "
-           f"funding {D.FUNDING_PCT_PER_DAY}%/day always paid\n",
-           f"Data: {fmt(first)} → {fmt(last)} · Judged period: {fmt(lo)} → {fmt(hi - DAY_MS)}"
-           + (" (data after the cutoff was NOT loaded)" if a.phase == "dev" else " (untouched until now)") + "\n"]
-
+    rep = [
+        f"# Daily strategy backtest — {S.VERSION} — phase: {a.phase.upper()}\n",
+        f"Generated {pd.Timestamp.utcnow():%Y-%m-%d %H:%M} UTC · Hyperliquid daily candles · {len(data)} coins "
+        f"(top {D.TOP_N_VOLUME} by 30-day volume traded each day) · start ${D.START_EQUITY:,.0f}\n",
+        f"Costs: entry maker {D.MAKER_FEE_PCT}%, exit taker {D.TAKER_FEE_PCT}% + {D.SLIPPAGE_PCT}% slippage, "
+        f"funding {D.FUNDING_PCT_PER_DAY}%/day always paid\n",
+        f"Data: {fmt(first)} → {fmt(last)} · Judged period: {fmt(lo)} → {fmt(hi - DAY_MS)}"
+        + (" (data after the cutoff was NOT loaded)" if a.phase == "dev" else " (untouched until now)")
+        + "\n",
+    ]
     st = trade_stats(judged)
     cs = curve_stats(cvj)
-    rows = [{"set": "ALL", **st}]
+    rows = [{"set": "ALL", **st}] if len(judged) else []
     if len(judged):
         for side in ("LONG", "SHORT"):
             rows.append({"set": side, **trade_stats(judged[judged.side == side])})
     rep.append("\n## Trades\n" + md(rows, ["set"] + TCOLS))
     rep.append("\n## Account ($1,000 start, your slot rule, 1% risk, ≤3x)\n" + md([cs], list(cs) or ["start_equity"]))
-
     verdict = False
     if len(judged):
         judged = judged.copy()
         judged["year"] = pd.to_datetime(judged.exit_t, unit="ms", utc=True).dt.year
         rep.append("\n## By year\n" + md([{"year": y, **trade_stats(g)} for y, g in judged.groupby("year")], ["year"] + TCOLS))
-        rep.append("\n## Exit reasons\n" + md([{"reason": r, "n": len(g), "win_rate": round((g.net_usd > 0).mean() * 100, 1),
-                                                 "avg_trade_pct": round(g.net_pct.mean(), 3)} for r, g in judged.groupby("reason")],
-                                               ["reason", "n", "win_rate", "avg_trade_pct"]))
-        base = random_baseline(panel, judged, lo, hi)
-        if base:
-            bm = np.array([b[0] for b in base]); bw = np.array([b[1] for b in base]) * 100
-            beats = st["avg_trade_pct"] > np.percentile(bm, 95)
-            rep.append("\n## Versus random timing (same coins, same trend filter, same exits & costs)\n" + md(
-                [{"strategy_avg_trade_pct": st["avg_trade_pct"], "random_avg_trade_pct": round(float(bm.mean()), 3),
-                  "random_95th_pct": round(float(np.percentile(bm, 95)), 3), "strategy_win_rate": st["win_rate"],
-                  "random_win_rate": round(float(bw.mean()), 1), "beats_95pct_of_random": bool(beats)}],
-                ["strategy_avg_trade_pct", "random_avg_trade_pct", "random_95th_pct", "strategy_win_rate", "random_win_rate", "beats_95pct_of_random"]))
-        else:
-            beats = False
-        checks = {"trades >= 50": st["trades"] >= 50, "win rate >= 55%": st["win_rate"] >= 55,
-                  "profit factor >= 1.3": (st["profit_factor"] or 0) >= 1.3,
-                  ">= 60% months profitable": st["months_profitable_pct"] >= 60,
-                  "net profit > 0": st["net_usd"] > 0, "beats random timing": bool(beats)}
-        verdict = all(checks.values())
-        rep.append("\n## Checks\n" + "\n".join(f"- {'✅' if v else '❌'} {k}" for k, v in checks.items()) + "\n")
-        trades.to_csv(os.path.join(out_dir, "trades.csv"), index=False)
-
+        rep.append("\n## Exit reasons\n" + md([{"reason": r, "n": len(g), "win_rate": round((g.net_usd > 0).mean() * 100, 1), "avg_trade_pct": round(g.net_pct.mean(), 3)} for r, g in judged.groupby("reason")], ["reason", "n", "win_rate", "avg_trade_pct"]))
+    base = random_baseline(panel, judged, lo, hi) if base else None
+    if base:
+        bm = np.array([b[0] for b in base])
+        bw = np.array([b[1] for b in base]) * 100
+        beats = st["avg_trade_pct"] > np.percentile(bm, 95)
+        rep.append("\n## Versus random timing (same coins, same trend filter, same exits & costs)\n" + md([{"strategy_avg_trade_pct": st["avg_trade_pct"], "random_avg_trade_pct": round(float(bm.mean()), 3), "random_95th_pct": round(float(np.percentile(bm, 95)), 3), "strategy_win_rate": st["win_rate"], "random_win_rate": round(float(bw.mean()), 1), "beats_95pct_of_random": bool(beats)}], ["strategy_avg_trade_pct", "random_avg_trade_pct", "random_95th_pct", "strategy_win_rate", "random_win_rate", "beats_95pct_of_random"]))
+    else:
+        beats = False
+    checks = {
+        "trades >= 50": st["trades"] >= 50,
+        "win rate >= 55%": st["win_rate"] >= 55,
+        "profit factor >= 1.3": (st["profit_factor"] or 0) >= 1.3,
+        ">= 60% months profitable": st["months_profitable_pct"] >= 60,
+        "net profit > 0": st["net_usd"] > 0,
+        "beats random timing": bool(beats),
+    }
+    verdict = all(checks.values())
+    rep.append("\n## Checks\n" + "\n".join(f"- {'✅' if v else '❌'} {k}" for k, v in checks.items()) + "\n")
+    trades.to_csv(os.path.join(out_dir, "trades.csv"), index=False)
     if a.phase == "dev" and len(trades):
-        grid = [("baseline", {}), ("RSI 15/85", {"RSI_LONG": 15, "RSI_SHORT": 85}), ("RSI 25/75", {"RSI_LONG": 25, "RSI_SHORT": 75}),
-                ("stop 2.0 ATR", {"STOP_ATR": 2.0}), ("stop 3.0 ATR", {"STOP_ATR": 3.0}),
-                ("limit offset 0", {"LIMIT_OFFSET_ATR": 0.0}), ("limit offset 0.5", {"LIMIT_OFFSET_ATR": 0.5}),
-                ("time stop 7d", {"TIME_STOP_DAYS": 7}), ("time stop 14d", {"TIME_STOP_DAYS": 14}),
-                ("exit lookback 3", {"EXIT_LOOKBACK": 3}), ("exit lookback 7", {"EXIT_LOOKBACK": 7}),
-                ("top 20 coins", {"TOP_N_VOLUME": 20}), ("top 50 coins", {"TOP_N_VOLUME": 50}),
-                ("longs only", {"ALLOW_SHORTS": False}), ("funding 0.06%/day", {"FUNDING_PCT_PER_DAY": 0.06})]
+        grid = [
+            ("baseline", {}),
+            ("RSI 15/85", {"RSI_LONG": 15, "RSI_SHORT": 85}),
+            ("RSI 25/75", {"RSI_LONG": 25, "RSI_SHORT": 75}),
+            ("stop 2.0 ATR", {"STOP_ATR": 2.0}),
+            ("stop 3.0 ATR", {"STOP_ATR": 3.0}),
+            ("limit offset 0", {"LIMIT_OFFSET_ATR": 0.0}),
+            ("limit offset 0.5", {"LIMIT_OFFSET_ATR": 0.5}),
+            ("time stop 7d", {"TIME_STOP_DAYS": 7}),
+            ("time stop 14d", {"TIME_STOP_DAYS": 14}),
+            ("exit lookback 3", {"EXIT_LOOKBACK": 3}),
+            ("exit lookback 7", {"EXIT_LOOKBACK": 7}),
+            ("top 20 coins", {"TOP_N_VOLUME": 20}),
+            ("top 50 coins", {"TOP_N_VOLUME": 50}),
+            ("longs only", {"ALLOW_SHORTS": False}),
+            ("funding 0.06%/day", {"FUNDING_PCT_PER_DAY": 0.06}),
+        ]
         g = []
         for name, kw in grid:
             with override(**kw):
                 _, dd = build_panel(data, cutoff_ms)
                 t2, c2 = run_portfolio(dd)
             g.append({"variant": name, **trade_stats(t2), "max_dd_pct": curve_stats(c2).get("max_drawdown_pct")})
-        rep.append("\n## Robustness (DEV only — a real edge is a plateau, not a single lucky setting)\n" +
-                   md(g, ["variant"] + TCOLS + ["max_dd_pct"]))
-
+        rep.append("\n## Robustness (DEV only — a real edge is a plateau, not a single lucky setting)\n" + md(g, ["variant"] + TCOLS + ["max_dd_pct"]))
     rep.append("\n## Verdict\n" + (f"**PASS** ({a.phase})\n" if verdict else f"**FAIL** ({a.phase})\n"))
-    open(os.path.join(out_dir, "report.md"), "w").write("\n".join(rep))
-    json.dump({"phase": a.phase, "verdict": "PASS" if verdict else "FAIL", "trades": st, "account": cs},
-              open(os.path.join(out_dir, "summary.json"), "w"), indent=2)
+    with open(os.path.join(out_dir, "report.md"), "w", encoding="utf-8") as f:
+        f.write("\n".join(rep))
+    with open(os.path.join(out_dir, "summary.json"), "w", encoding="utf-8") as f:
+        json.dump({"phase": a.phase, "verdict": "PASS" if verdict else "FAIL", "trades": st, "account": cs}, f, indent=2)
     print("\n".join(rep))
 
 
