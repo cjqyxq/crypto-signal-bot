@@ -4,7 +4,13 @@ hermes_daily_report.py
 Fetches signals_log.json from GitHub, calculates daily stats per token,
 and sends a formatted report to Telegram.
 """
-import os, sys, json, base64, urllib.request, requests
+
+import os
+import sys
+import json
+import base64
+import urllib.request
+import requests
 from datetime import datetime, timedelta, timezone
 from collections import defaultdict
 
@@ -44,9 +50,11 @@ data = json.loads(resp.read())
 raw = base64.b64decode(data["content"]).decode()
 signals = json.loads(raw)
 
+
 def _classify(sig):
     """Robust WIN/LOSS/OPEN classification (status OR result aware)."""
-    st = sig.get("status"); res = sig.get("result")
+    st = sig.get("status")
+    res = sig.get("result")
     if st == "WIN" or res == "WIN":
         return "WIN"
     if st == "LOSS" or res in ("LOSS", "STALE", "EXPIRED"):
@@ -57,9 +65,9 @@ def _classify(sig):
             return "WIN" if pnl > 0 else "LOSS"
         return "LOSS"
     if st == "OPEN":
+        if res == "WIN":
+            return "WIN"
         return "OPEN"
-    if res == "WIN":
-        return "WIN"
     return "OPEN"
 
 
@@ -91,36 +99,34 @@ for s in filtered:
 
 # --- Build Telegram message ---
 lines = []
-lines.append("📊 <b>DAILY SIGNAL REPORT — " + yesterday + "</b>")
+lines.append("📊 <b>每日信号日报 — " + yesterday + "</b>")
 lines.append("━━━━━━━━━━━━━━━━━━━━")
-lines.append("📈 Signals: <b>" + str(total) + "</b> | ✅ " + str(wins) + " | ❌ " + str(losses) + " | ⏳ " + str(opens))
-lines.append("🎯 Win Rate: <b>" + "{:.1f}".format(wr) + "%</b>")
+lines.append("📈 信号总数：<b>" + str(total) + "</b> | ✅ " + str(wins) + " | ❌ " + str(losses) + " | ⏳ " + str(opens))
+lines.append("🎯 胜率：<b>" + "{:.1f}".format(wr) + "%</b>")
 pnl_str = "+" + "{:.2f}".format(pnl) if pnl >= 0 else "{:.2f}".format(pnl)
-lines.append("💰 Net P&L: <b>$" + pnl_str + "</b> (@ $1,000/signal)")
+lines.append("💰 净盈亏：<b>$" + pnl_str + "</b>（按单笔 $1,000 测算）")
 
 if tokens:
     lines.append("")
-    lines.append("📋 <b>BREAKDOWN BY TOKEN</b>")
+    lines.append("📋 <b>各币种明细</b>")
     lines.append("━━━━━━━━━━━━━━━━━━━━")
     for t, v in sorted(tokens.items(), key=lambda x: -x[1]["pnl"]):
         tp = "+" + "{:.2f}".format(v["pnl"]) if v["pnl"] >= 0 else "{:.2f}".format(v["pnl"])
         status_parts = []
-        if v["w"]: status_parts.append("✅" + str(v["w"]))
-        if v["l"]: status_parts.append("❌" + str(v["l"]))
-        if v["o"]: status_parts.append("⏳" + str(v["o"]))
+        if v["w"]:
+            status_parts.append("✅" + str(v["w"]))
+        if v["l"]:
+            status_parts.append("❌" + str(v["l"]))
+        if v["o"]:
+            status_parts.append("⏳" + str(v["o"]))
         status_str = " ".join(status_parts) if status_parts else "—"
-        lines.append("🔹 <b>" + t + "</b> → " + str(v["n"]) + " sig | " + status_str + " | $" + tp)
+        lines.append("🔹 <b>" + t + "</b> → " + str(v["n"]) + " 笔信号 | " + status_str + " | $" + tp)
 
 message = "\n".join(lines)
 
 # --- Send to Telegram ---
 tg_url = "https://api.telegram.org/bot" + tg_token + "/sendMessage"
-r = requests.post(tg_url, json={
-    "chat_id": CHAT_ID,
-    "text": message,
-    "parse_mode": "HTML"
-}, timeout=10)
-
+r = requests.post(tg_url, json={"chat_id": CHAT_ID, "text": message, "parse_mode": "HTML"}, timeout=10)
 if r.json().get("ok"):
     print("[OK] Daily report sent to Telegram for " + yesterday)
 else:
