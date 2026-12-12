@@ -19,13 +19,13 @@ CAPITAL     = 1000.0
 
 
 def load_signals():
-    with open(SIGNAL_LOG) as f:
+    with open(SIGNAL_LOG, encoding="utf-8") as f:
         return json.load(f)
 
 
 def load_config_history():
     if os.path.exists(CONFIG_LOG):
-        with open(CONFIG_LOG) as f:
+        with open(CONFIG_LOG, encoding="utf-8") as f:
             return json.load(f)
     return {"snapshots": []}
 
@@ -218,7 +218,7 @@ def main():
     signals = load_signals()
     config_history = load_config_history()
     report = build_report(signals, config_history)
-    with open(TG_TOKEN) as f:
+    with open(TG_TOKEN, encoding="utf-8") as f:
         token = f.read().strip()
     url = f"https://api.telegram.org/bot{token}/sendMessage"
     MAX_LEN = 4096
