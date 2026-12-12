@@ -54,7 +54,7 @@ EXCHANGE_APIS = {
 
 def load_token(path):
     if os.path.exists(path):
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return f.read().strip()
     return ""
 
@@ -193,7 +193,7 @@ def _save_report_state(total_closed, wins, losses, net_pnl):
     }
     state_file = os.path.join(SCRIPT_DIR, "last_report_state.json")
     try:
-        with open(state_file, "w") as f:
+        with open(state_file, "w", encoding="utf-8") as f:
             json.dump(state, f, indent=2)
     except Exception:
         pass
@@ -205,7 +205,7 @@ def load_last_snapshot():
     if not os.path.exists(state_file):
         return None
     try:
-        with open(state_file) as f:
+        with open(state_file, encoding="utf-8") as f:
             return json.load(f)
     except Exception:
         pass
@@ -362,7 +362,7 @@ def get_last_run_time():
     tracker_file = os.path.join(SCRIPT_DIR, "win_loss_tracker.json")
     if os.path.exists(tracker_file):
         try:
-            with open(tracker_file) as f:
+            with open(tracker_file, encoding="utf-8") as f:
                 data = json.load(f)
             snaps = data.get("snapshots", [])
             if snaps:
@@ -409,7 +409,7 @@ def main():
     signals = gh_fetch_signals()
     open_count = len([s for s in signals if _classify(s) == "OPEN"])
     print(f"       {len(signals)} signals ({open_count} OPEN)")
-    with open(SIGNAL_LOG_FILE, "w") as f:
+    with open(SIGNAL_LOG_FILE, "w", encoding="utf-8") as f:
         json.dump(signals, f, indent=2)
 
     print("[2/5] Running validator...")
@@ -427,7 +427,7 @@ def main():
     print(f"       Fetch failures: {fetch_failures}")
 
     print("[3/5] Reading updated signals...")
-    with open(SIGNAL_LOG_FILE) as f:
+    with open(SIGNAL_LOG_FILE, encoding="utf-8") as f:
         updated = json.load(f)
 
     print("[4/5] Committing to GitHub...")
@@ -455,7 +455,7 @@ def main():
             print("       Sent to Telegram OK")
         else:
             print("       ERROR: Telegram send failed")
-        with open(os.path.join(SCRIPT_DIR, "last_hourly_report.txt"), "w") as f:
+        with open(os.path.join(SCRIPT_DIR, "last_hourly_report.txt"), "w", encoding="utf-8") as f:
             f.write(report)
 
     print("[6/6] Running win/loss tracker...")
