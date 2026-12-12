@@ -23,19 +23,19 @@ MAX_LOSS_SIZE_PCT   = 5.0    # max single trade loss size %
 
 
 def load_signals():
-    with open(SIGNAL_LOG) as f:
+    with open(SIGNAL_LOG, encoding="utf-8") as f:
         return json.load(f)
 
 
 def load_tracker():
     if os.path.exists(TRACKER_LOG):
-        with open(TRACKER_LOG) as f:
+        with open(TRACKER_LOG, encoding="utf-8") as f:
             return json.load(f)
     return {"snapshots": []}
 
 
 def save_tracker(data):
-    with open(TRACKER_LOG, "w") as f:
+    with open(TRACKER_LOG, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
 
 
@@ -163,7 +163,7 @@ def build_report(stats, prev_stats, tracker):
 
 
 def send_telegram(message):
-    with open(TG_TOKEN) as f:
+    with open(TG_TOKEN, encoding="utf-8") as f:
         token = f.read().strip()
     url = f"https://api.telegram.org/bot{token}/sendMessage"
     MAX_LEN = 4096
