@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """
 hermes_hourly_report.py
-Fetches signals from GitHub, runs the validator, then sends a formatted
-summary report to Telegram matching the expected output format.
+Fetches signals from GitHub, runs the validator, then sends a formatted summary report to Telegram
+matching the expected output format.
 
-Usage: python hermes_hourly_report.py [--dry-run] [--skip-prices]
+Usage:
+    python hermes_hourly_report.py [--dry-run] [--skip-prices]
 """
+
 import json
 import os
 import sys
@@ -14,15 +16,13 @@ import base64
 import urllib.request
 from datetime import datetime, timezone
 from collections import defaultdict
-
 import requests
 
 # ── Config ──
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 os.chdir(SCRIPT_DIR)
-
 GH_TOKEN_FILE = os.path.join(SCRIPT_DIR, ".gh_token")
-TG_TOKEN_FILE  = os.path.join(SCRIPT_DIR, ".tg_token")
+TG_TOKEN_FILE = os.path.join(SCRIPT_DIR, ".tg_token")
 
 # Fallback to the shared hermes-agent token dir (single source of truth)
 _HERMES_DIR = os.path.join(os.path.dirname(SCRIPT_DIR), "AppData", "Local", "hermes", "hermes-agent")
@@ -30,10 +30,11 @@ if not os.path.exists(GH_TOKEN_FILE) and os.path.exists(os.path.join(_HERMES_DIR
     GH_TOKEN_FILE = os.path.join(_HERMES_DIR, ".gh_token")
 if not os.path.exists(TG_TOKEN_FILE) and os.path.exists(os.path.join(_HERMES_DIR, ".tg_token")):
     TG_TOKEN_FILE = os.path.join(_HERMES_DIR, ".tg_token")
+
 SIGNAL_LOG_FILE = os.path.join(SCRIPT_DIR, "signals_log.json")
-GH_API_URL     = "https://api.github.com/repos/maheshwetlit/crypto-signal-bot/contents/signals_log.json"
-CHAT_ID        = "5515185305"
-CAPITAL        = 1000.0
+GH_API_URL = "https://api.github.com/repos/maheshwetlit/crypto-signal-bot/contents/signals_log.json"
+CHAT_ID = "5515185305"
+CAPITAL = 1000.0
 
 EXCHANGE_APIS = {
     "Binance": {
@@ -63,10 +64,13 @@ def gh_fetch_signals():
     if not token:
         print("[ERROR] No GitHub token found")
         sys.exit(1)
-    req = urllib.request.Request(GH_API_URL, headers={
-        "Authorization": "Bearer " + token,
-        "Accept": "application/vnd.github.v3+json"
-    })
+    req = urllib.request.Request(
+        GH_API_URL,
+        headers={
+            "Authorization": "Bearer " + token,
+            "Accept": "application/vnd.github.v3+json",
+        },
+    )
     resp = urllib.request.urlopen(req, timeout=15)
     data = json.loads(resp.read())
     raw = base64.b64decode(data["content"]).decode()
@@ -77,22 +81,32 @@ def gh_commit_signals(signals):
     token = load_token(GH_TOKEN_FILE)
     content = json.dumps(signals, indent=2)
     encoded = base64.b64encode(content.encode()).decode()
-    req = urllib.request.Request(GH_API_URL, headers={
-        "Authorization": "Bearer " + token,
-        "Accept": "application/vnd.github.v3+json"
-    })
+    req = urllib.request.Request(
+        GH_API_URL,
+        headers={
+            "Authorization": "Bearer " + token,
+            "Accept": "application/vnd.github.v3+json",
+        },
+    )
     resp = urllib.request.urlopen(req, timeout=15)
     sha = json.loads(resp.read())["sha"]
-    payload = json.dumps({
-        "message": "Signal update " + datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
-        "content": encoded,
-        "sha": sha
-    }).encode()
-    req2 = urllib.request.Request(GH_API_URL, data=payload, headers={
-        "Authorization": "Bearer " + token,
-        "Accept": "application/vnd.github.v3+json",
-        "Content-Type": "application/json"
-    }, method="PUT")
+    payload = json.dumps(
+        {
+            "message": "Signal update " + datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+            "content": encoded,
+            "sha": sha,
+        }
+    ).encode()
+    req2 = urllib.request.Request(
+        GH_API_URL,
+        data=payload,
+        headers={
+            "Authorization": "Bearer " + token,
+            "Accept": "application/vnd.github.v3+json",
+            "Content-Type": "application/json",
+        },
+        method="PUT",
+    )
     resp2 = urllib.request.urlopen(req2, timeout=15)
     return resp2.status == 200
 
@@ -104,7 +118,7 @@ def format_symbol(pair, exchange):
             return pair.replace("/", "-")
         for quote in ["USDT", "USDC", "BTC", "ETH", "DAI", "TUSD"]:
             if pair.endswith(quote) and len(pair) > len(quote):
-                return pair[:-len(quote)] + "-" + quote
+                return pair[: -len(quote)] + "-" + quote
         return pair
     if exchange in ("Binance", "Bybit"):
         return pair.replace("/", "").replace("-", "")
@@ -140,26 +154,23 @@ def send_telegram(message):
         print("[ERROR] No Telegram token")
         return False
     url = f"https://api.telegram.org/bot{token}/sendMessage"
-
-    # Split into Telegram-safe chunks
-    MAX_LEN = 4096
+    max_len = 4096
     chunks = []
-    while len(message) > MAX_LEN:
-        idx = message.rfind('\n', 0, MAX_LEN)
+    while len(message) > max_len:
+        idx = message.rfind("\n", 0, max_len)
         if idx == -1:
-            idx = MAX_LEN
+            idx = max_len
         chunks.append(message[:idx])
-        message = message[idx+1:]
+        message = message[idx + 1 :]
     chunks.append(message)
-
     all_ok = True
     for i, chunk in enumerate(chunks):
         try:
-            r = requests.post(url, json={
-                "chat_id": CHAT_ID,
-                "text": chunk,
-                "parse_mode": "HTML"
-            }, timeout=15)
+            r = requests.post(
+                url,
+                json={"chat_id": CHAT_ID, "text": chunk, "parse_mode": "HTML"},
+                timeout=15,
+            )
             if not r.json().get("ok", False):
                 print(f"[ERROR] Telegram part {i+1} failed: {r.text}")
                 all_ok = False
@@ -202,10 +213,9 @@ def load_last_snapshot():
 
 
 def _classify(sig):
-    """Robustly classify a signal as 'WIN' / 'LOSS' / 'OPEN' regardless of
-    whether the bot used status or result fields. Fixes the old bug where
-    STALE/CLOSED-loss signals (status='CLOSED', result='STALE') were excluded
-    from BOTH win and loss counts, inflating the reported win rate."""
+    """Robustly classify a signal as 'WIN' / 'LOSS' / 'OPEN' regardless of whether the bot used status or result fields.
+    Fixes the old bug where STALE/CLOSED-loss signals (status='CLOSED', result='STALE') were excluded from
+    BOTH win and loss counts, inflating the reported win rate."""
     st = sig.get("status")
     res = sig.get("result")
     if st == "WIN" or res == "WIN":
@@ -219,25 +229,22 @@ def _classify(sig):
         return "LOSS"
     if st == "OPEN":
         return "OPEN"
-    # fallback: trust result
     if res == "WIN":
         return "WIN"
     return "OPEN"
 
 
 def build_report(signals, fetch_failures=0, skip_prices=False):
-    wins   = [s for s in signals if _classify(s) == "WIN"]
+    wins = [s for s in signals if _classify(s) == "WIN"]
     losses = [s for s in signals if _classify(s) == "LOSS"]
-    opens  = [s for s in signals if _classify(s) == "OPEN"]
+    opens = [s for s in signals if _classify(s) == "OPEN"]
     closed = wins + losses
-
-    total  = len(signals)
-    wr     = (len(wins) / len(closed) * 100) if closed else 0
-    lr     = (len(losses) / len(closed) * 100) if closed else 0
+    total = len(signals)
+    wr = (len(wins) / len(closed) * 100) if closed else 0
+    lr = (len(losses) / len(closed) * 100) if closed else 0
     net_pnl = sum(s.get("pnl_usd") or 0 for s in closed)
     capital_return = (net_pnl / (len(closed) * CAPITAL) * 100) if closed else 0
 
-    # Period delta: compare with last report state
     prev = load_last_snapshot()
     period_pnl = None
     period_closed = None
@@ -252,30 +259,27 @@ def build_report(signals, fetch_failures=0, skip_prices=False):
         period_losses = len(losses) - prev.get("losses", 0)
 
     now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
-
     L = []
-    L.append("📊 SIGNAL VALIDATOR REPORT")
+    L.append("📊 <b>信号验证器小时报</b>")
     L.append(f"🕐 {now_str} UTC")
     L.append("━━━━━━━━━━━━━━━━━━━━")
     L.append("")
-    L.append("📈 SUMMARY")
-    L.append(f"Total Signals: {total} | ✅{len(wins)} | ❌{len(losses)} | ⏳{len(opens)}")
+    L.append("📈 <b>核心汇总</b>")
+    L.append(f"信号总数：{total} | ✅ {len(wins)} | ❌ {len(losses)} | ⏳ {len(opens)}")
     if fetch_failures:
-        L.append(f"⚠️ Fetch Failures: {fetch_failures}")
-    L.append(f"🎯 Win Rate: {wr:.1f}%")
-    L.append(f"📉 Loss Rate: {lr:.1f}%")
+        L.append(f"⚠️ 行情拉取失败：{fetch_failures} 次")
+    L.append(f"🎯 胜率：{wr:.1f}%")
+    L.append(f"📉 亏损率：{lr:.1f}%")
     pnl_sign = "+" if net_pnl >= 0 else ""
-    L.append(f"💰 Net P&L: {pnl_sign}${net_pnl:,.2f} (@ ${CAPITAL:,.0f}/signal)")
-    L.append(f"💵 Capital Return: {pnl_sign}{capital_return:.1f}%")
+    L.append(f"💰 净盈亏：{pnl_sign}${net_pnl:,.2f}（按单笔 ${CAPITAL:,.0f} 测算）")
+    L.append(f"💵 资金回报率：{pnl_sign}{capital_return:.1f}%")
 
-    # Period delta line
     if period_pnl is not None:
         pd_sign = "+" if period_pnl >= 0 else ""
         L.append("")
-        L.append(f"📅 Since Last Report: {period_closed} closed ({period_wins}W/{period_losses}L) → {pd_sign}${period_pnl:,.2f}")
-        L.append(f"   ↳ Cumulative: {pnl_sign}${net_pnl:,.2f} across {len(closed)} closed signals")
+        L.append(f"📅 自上次报告以来：新增平仓 {period_closed} 笔（{period_wins}胜/{period_losses}负）→ {pd_sign}${period_pnl:,.2f}")
+        L.append(f"   ↳ 累计：{pnl_sign}${net_pnl:,.2f}（共 {len(closed)} 笔已平仓信号）")
 
-    # Per-pair breakdown — group by (pair, direction)
     pair_dir_stats = defaultdict(lambda: {"w": 0, "l": 0, "o": 0, "pnl": 0.0, "n": 0})
     for s in signals:
         pair = s.get("pair", "?")
@@ -292,9 +296,8 @@ def build_report(signals, fetch_failures=0, skip_prices=False):
             pair_dir_stats[key]["o"] += 1
 
     sorted_pd = sorted(pair_dir_stats.items(), key=lambda x: (-x[1]["n"], -x[1]["pnl"]))
-
     L.append("")
-    L.append("📋 ALL PAIRS BREAKDOWN")
+    L.append("📋 <b>各币种方向明细</b>")
     L.append("━━━━━━━━━━━━━━━━━━━━")
     for (pair, direction), ps in sorted_pd:
         parts = []
@@ -306,33 +309,30 @@ def build_report(signals, fetch_failures=0, skip_prices=False):
             parts.append("⏳" + str(ps["o"]))
         status_str = " ".join(parts) if parts else "—"
         pnl_s = ("+" if ps["pnl"] >= 0 else "") + f"${ps['pnl']:,.2f}"
-        L.append(f"🔹 {pair} ({direction}) → {ps['n']} sig | {status_str} | {pnl_s}")
+        L.append(f"🔹 {pair} ({direction}) → {ps['n']} 笔 | {status_str} | {pnl_s}")
 
-    # Top winners
     L.append("")
-    L.append("🏆 TOP WINNERS")
+    L.append("🏆 <b>盈利最佳前 5</b>")
     for s in sorted(wins, key=lambda x: x.get("pnl_usd") or 0, reverse=True)[:5]:
         pct = s.get("pnl_pct") or 0
         pnl = s.get("pnl_usd") or 0
         L.append(f"  ✅ {s['pair']} {s['direction']} → +${pnl:,.2f} (+{pct:.1f}%)")
 
-    # Top losers
     L.append("")
-    L.append("🔻 TOP LOSERS")
+    L.append("🔻 <b>亏损最多前 5</b>")
     for s in sorted(losses, key=lambda x: x.get("pnl_usd") or 0)[:5]:
         pct = s.get("pnl_pct") or 0
         pnl = s.get("pnl_usd") or 0
         L.append(f"  ❌ {s['pair']} {s['direction']} → -${abs(pnl):,.2f} ({pct:.1f}%)")
 
-    # Still open with live P&L
     L.append("")
-    L.append(f"⏳ STILL OPEN ({len(opens)})")
+    L.append(f"⏳ <b>当前持仓中 ({len(opens)})</b>")
     if not skip_prices:
         for s in opens:
-            entry     = s.get("entry", 0)
+            entry = s.get("entry", 0)
             direction = s.get("direction", "")
-            exchange  = s.get("exchange", "KuCoin")
-            pair      = s.get("pair", "")
+            exchange = s.get("exchange", "KuCoin")
+            pair = s.get("pair", "")
             current = get_price(pair, exchange)
             if current and entry:
                 if direction == "LONG":
@@ -341,21 +341,19 @@ def build_report(signals, fetch_failures=0, skip_prices=False):
                     upnl_pct = (entry - current) / entry * 100
                 upnl_usd = round(CAPITAL * upnl_pct / 100, 2)
                 L.append(
-                    f"  ⏳ {pair} {direction} | Curr: {current:.6f} | "
-                    f"PnL: {upnl_pct:+.2f}% ({upnl_usd:+,.0f})"
+                    f"  ⏳ {pair} {direction} | 现价：{current:.6f} | "
+                    f"浮盈亏：{upnl_pct:+.2f}% ({upnl_usd:+,.0f})"
                 )
             else:
-                L.append(f"  ⏳ {pair} {direction} | Entry: {entry:.6f} | Price n/a")
+                L.append(f"  ⏳ {pair} {direction} | 入场价：{entry:.6f} | 现价暂无")
     else:
         for s in opens:
-            L.append(f"  ⏳ {s['pair']} {s.get('direction','')} | Entry: {s.get('entry',0):.6f}")
+            L.append(f"  ⏳ {s['pair']} {s.get('direction','')} | 入场价：{s.get('entry',0):.6f}")
 
-    # Save state for next report's period delta (vars are in scope here)
     try:
         _save_report_state(len(closed), len(wins), len(losses), net_pnl)
     except Exception:
         pass
-
     return "\n".join(L)
 
 
@@ -373,6 +371,7 @@ def get_last_run_time():
             pass
     return None
 
+
 def run_gap_recovery(last_run):
     """If we were offline for >2 hours, run extra validator passes to catch up."""
     if last_run is None:
@@ -380,31 +379,25 @@ def run_gap_recovery(last_run):
     now = datetime.now(timezone.utc)
     gap_hours = (now - last_run).total_seconds() / 3600
     if gap_hours <= 2:
-        return  # no significant gap
-
+        return
     print(f"[RECOVERY] Offline gap detected: {gap_hours:.1f}h since last run")
-    print(f"[RECOVERY] Running extra validation passes...")
-
-    # Run the validator multiple times with delays to catch price movements
-    # that happened during the offline period
+    print("[RECOVERY] Running extra validation passes...")
     import hermes_validator as _val
-    for pass_num in range(min(int(gap_hours), 6)):  # max 6 extra passes
+    for pass_num in range(min(int(gap_hours), 6)):
         print(f"[RECOVERY] Validation pass {pass_num+1}...")
         try:
             _val.validate_signals()
         except Exception as e:
             print(f"[RECOVERY] Pass {pass_num+1} error: {e}")
         if pass_num < int(gap_hours) - 1:
-            time.sleep(5)  # small delay between passes
-
-    print(f"[RECOVERY] Gap recovery complete")
+            time.sleep(5)
+    print("[RECOVERY] Gap recovery complete")
 
 
 def main():
-    dry_run    = "--dry-run" in sys.argv
+    dry_run = "--dry-run" in sys.argv
     skipPrices = "--skip-prices" in sys.argv or dry_run
 
-    # ── Offline gap recovery ──
     if not dry_run:
         last_run = get_last_run_time()
         if last_run:
@@ -412,7 +405,6 @@ def main():
             if gap_h > 2:
                 run_gap_recovery(last_run)
 
-    # Step 1: Fetch from GitHub
     print("[1/5] Fetching signals from GitHub...")
     signals = gh_fetch_signals()
     open_count = len([s for s in signals if _classify(s) == "OPEN"])
@@ -420,7 +412,6 @@ def main():
     with open(SIGNAL_LOG_FILE, "w") as f:
         json.dump(signals, f, indent=2)
 
-    # Step 2: Run validator (import directly to use venv Python)
     print("[2/5] Running validator...")
     import hermes_validator as _val
     import io, contextlib
@@ -429,23 +420,16 @@ def main():
         _val.validate_signals()
     val_output = val_buf.getvalue()
     fetch_failures = val_output.count("[ERROR] All attempts failed")
-    # Print last few lines of validator output
-    val_lines = [l for l in val_output.strip().split('\n') if l]
+    val_lines = [l for l in val_output.strip().split("\n") if l]
     if val_lines:
         for l in val_lines[-5:]:
             print(f"       {l}")
     print(f"       Fetch failures: {fetch_failures}")
 
-    # Step 3: Read updated signals
     print("[3/5] Reading updated signals...")
     with open(SIGNAL_LOG_FILE) as f:
         updated = json.load(f)
 
-    # Step 4: Commit back to GitHub — DISABLED by default.
-    # The GitHub Actions bot (bot.yml) is the SOLE writer of signals_log.json.
-    # A local/remote report task pushing a stale local copy was corrupting the
-    # log (truncating signals). Reports are READ-ONLY now. Set HERMES_REPORT_WRITE=1
-    # only if you intentionally want the report task to also write.
     print("[4/5] Committing to GitHub...")
     if os.environ.get("HERMES_REPORT_WRITE") == "1" and not dry_run:
         try:
@@ -455,14 +439,12 @@ def main():
                 print("       WARN: commit returned False — signals not synced to GitHub")
         except Exception as e:
             print(f"       WARN: GitHub commit failed ({e}) — signals not synced to GitHub")
-            print("       The validator still updated the local signals_log.json")
+        print("       The validator still updated the local signals_log.json")
     else:
         print("       READ-ONLY: report does not write the log (bot is sole writer)")
 
-    # Step 5: Build and send report
     print("[5/5] Building report...")
     report = build_report(updated, fetch_failures, skipPrices)
-
     if dry_run:
         print("\n" + "=" * 50)
         print("REPORT PREVIEW:")
@@ -473,23 +455,22 @@ def main():
             print("       Sent to Telegram OK")
         else:
             print("       ERROR: Telegram send failed")
+        with open(os.path.join(SCRIPT_DIR, "last_hourly_report.txt"), "w") as f:
+            f.write(report)
 
-    with open(os.path.join(SCRIPT_DIR, "last_hourly_report.txt"), "w") as f:
-        f.write(report)
-
-    # Step 6: Win/Loss tracker
     print("[6/6] Running win/loss tracker...")
     try:
         import subprocess as sp
         tracker_result = sp.run(
             [sys.executable, os.path.join(SCRIPT_DIR, "win_loss_tracker.py")],
-            capture_output=True, text=True, timeout=30
+            capture_output=True,
+            text=True,
+            timeout=30,
         )
         if tracker_result.stdout:
             print(tracker_result.stdout.strip())
     except Exception as e:
         print(f"       Tracker error (non-fatal): {e}")
-
     print("[DONE]")
 
 
