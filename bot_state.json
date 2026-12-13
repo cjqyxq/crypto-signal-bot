@@ -4,20 +4,20 @@
   "slots": 8,
   "peak_equity": 1000.0,
   "halted": false,
-  "last_hour_t": 1797091200000,
-  "last_daily_t": 1797033600000,
+  "last_hour_t": 1797141600000,
+  "last_daily_t": 1797120000000,
   "orders": [],
   "positions": {},
   "majors": {
     "strategy": "majors-trend",
     "positions": {},
     "realized": 0.0,
-    "last_hour_t": 1797091200000,
-    "last_daily_t": 1797033600000
+    "last_hour_t": 1797141600000,
+    "last_daily_t": 1797120000000
   },
   "heads_up": {
-    "slot": 124798,
-    "day": 20799,
+    "slot": 124801,
+    "day": 20800,
     "sent": [
       "V:DYM:SHORT",
       "V:LTC:SHORT"
