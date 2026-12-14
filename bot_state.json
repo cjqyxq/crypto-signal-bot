@@ -4,25 +4,24 @@
   "slots": 8,
   "peak_equity": 1000.0,
   "halted": false,
-  "last_hour_t": 1797199200000,
-  "last_daily_t": 1797120000000,
+  "last_hour_t": 1797242400000,
+  "last_daily_t": 1797206400000,
   "orders": [],
   "positions": {},
   "majors": {
     "strategy": "majors-trend",
     "positions": {},
     "realized": 0.0,
-    "last_hour_t": 1797199200000,
-    "last_daily_t": 1797120000000
+    "last_hour_t": 1797242400000,
+    "last_daily_t": 1797206400000
   },
   "heads_up": {
-    "slot": 124805,
-    "day": 20800,
+    "slot": 124808,
+    "day": 20801,
     "sent": [
       "M:SOL:SHORT",
-      "V:DYM:SHORT",
-      "V:ETC:SHORT",
-      "V:LTC:SHORT"
+      "V:TRUMP:SHORT",
+      "V:TRX:SHORT"
     ]
   }
 }
