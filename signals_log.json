@@ -1,1 +1,24 @@
-[]
+[
+  {
+    "id": "20261215-SOL-MS",
+    "strategy": "majors-trend",
+    "time": "2026-12-15T00:00:00+00:00",
+    "pair": "SOL/USD",
+    "exchange": "Hyperliquid (paper)",
+    "direction": "SHORT",
+    "style": "MAJORS_TREND",
+    "entry": 54.902,
+    "sl": 63.70997623030575,
+    "tp1": null,
+    "tp_main": null,
+    "notional": 300.0,
+    "risk_pct": 16.04,
+    "capital": 300.0,
+    "status": "OPEN",
+    "result": null,
+    "exit_price": null,
+    "pnl_usd": null,
+    "closed_at": null,
+    "exit_time": null
+  }
+]
