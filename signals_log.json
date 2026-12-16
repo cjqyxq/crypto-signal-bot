@@ -20,5 +20,27 @@
     "pnl_usd": null,
     "closed_at": null,
     "exit_time": null
+  },
+  {
+    "id": "20261216-07-LTC-S",
+    "strategy": "v12-daily-dip",
+    "time": "2026-12-16T07:00:00+00:00",
+    "pair": "LTC/USD",
+    "exchange": "Hyperliquid (paper)",
+    "direction": "SHORT",
+    "style": "DAILY_DIP_IN_TREND",
+    "entry": 42.056,
+    "sl": 47.79995123120532,
+    "tp1": null,
+    "tp_main": null,
+    "notional": 316.67,
+    "risk_pct": 15.79,
+    "capital": 316.67,
+    "status": "OPEN",
+    "result": null,
+    "exit_price": null,
+    "pnl_usd": null,
+    "closed_at": null,
+    "exit_time": null
   }
 ]

@@ -4,10 +4,11 @@
   "slots": 8,
   "peak_equity": 1000.0,
   "halted": false,
-  "last_hour_t": 1797404400000,
+  "last_hour_t": 1797444000000,
   "last_daily_t": 1797379200000,
-  "orders": [
-    {
+  "orders": [],
+  "positions": {
+    "LTC": {
       "coin": "LTC",
       "side": "SHORT",
       "limit": 41.2818137482914,
@@ -21,10 +22,12 @@
       "rsi": 84.37520455133296,
       "ret20": -0.04992400327370505,
       "atr_pct": 6.417068651650429,
-      "signal_close": 40.63
+      "signal_close": 40.63,
+      "entry": 42.056,
+      "fill_t": 1797404400000,
+      "id": "20261216-07-LTC-S"
     }
-  ],
-  "positions": {},
+  },
   "majors": {
     "strategy": "majors-trend",
     "positions": {
@@ -40,15 +43,19 @@
       }
     },
     "realized": 0.0,
-    "last_hour_t": 1797404400000,
+    "last_hour_t": 1797444000000,
     "last_daily_t": 1797379200000
   },
   "heads_up": {
-    "slot": 124819,
+    "slot": 124822,
     "day": 20803,
     "sent": [
       "M:BNB:SHORT",
-      "V:TRUMP:SHORT"
+      "M:BTC:SHORT",
+      "M:ETH:SHORT",
+      "V:CFX:SHORT",
+      "V:TRUMP:SHORT",
+      "V:TRX:SHORT"
     ]
   }
 }
