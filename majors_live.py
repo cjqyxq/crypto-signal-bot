@@ -5,10 +5,9 @@ Live differences, set by the user on 2026-12-03:
   * fixed $300 notional per trade (no risk-based sizing, no total money cap); one trade per coin.
 Flow (called from crypto_signal_bot.py on every run):
   * hourly(): checks each open position's stop against the closed 1h candles
-              (stop order fills at the stop, or at the candle open if it gapped through).
-  * daily(): after each 00:00 UTC close: trail stops (3 ATR behind the best close),
-             then new entries on 20-day closing breakouts in the SMA100 direction,
-             filled at the current price.
+    (stop order fills at the stop, or at the candle open if it gapped through).
+  * daily(): after each 00:00 UTC close: trail stops (3 ATR behind the best close), then new
+    entries on 20-day closing breakouts in the SMA100 direction, filled at the current price.
   * close(): manual close from the tracker (exit reason MANUAL).
 State lives in bot_state.json["majors"]; trades go to signals_log.json with strategy "majors-trend".
 """
@@ -29,6 +28,19 @@ def _iso(ms):
 
 def _fmt(p):
     return f"{p:.6g}"
+
+
+def _format_v12_positions(st):
+    v12_pos = st.get("positions") or {}
+    if not v12_pos:
+        return "\nv12 当前持仓：无"
+    v12_lines = []
+    for coin, p in v12_pos.items():
+        side_cn = "做多" if p.get("side") == "LONG" else "做空"
+        entry_str = f"入场 {_fmt(p['entry'])}" if p.get("entry") is not None else "持仓中"
+        stop_str = f" · 止损 {_fmt(p['stop'])}" if p.get("stop") is not None else ""
+        v12_lines.append(f"  · {side_cn}（{p.get('side')}） {coin}：{entry_str}{stop_str}")
+    return "\nv12 当前持仓：\n" + "\n".join(v12_lines)
 
 
 def state(st, now_ms):
@@ -77,7 +89,7 @@ def _close(m, log, coin, px, reason, t, tg):
         f"{'✅' if won else '❌'} <b>主流币已平仓（{side_cn} · {p['side']}）</b> <code>{coin}</code>（模拟盘）\n"
         f"平仓原因：{reason} · 持仓 {days} 天\n"
         f"入场价 <code>{_fmt(p['entry'])}</code> → 出场价 <code>{_fmt(px)}</code>\n"
-        f"扣费后盈亏：<b>{net:+.2f} USD</b>（{pct:+.2f}%，{r:+.2f}R）\n"
+        f"扣费后净盈亏：<b>{net:+.2f} USD</b>（{pct:+.2f}%，{r:+.2f}R）\n"
         f"主流币累计已实现盈亏：${m['realized']:+,.2f}"
     )
 
@@ -95,7 +107,7 @@ def hourly(st, log, hour_end, tg):
             hit = b["low"] <= p["stop"] if p["side"] == "LONG" else b["high"] >= p["stop"]
             if hit:
                 px = min(b["open"], p["stop"]) if p["side"] == "LONG" else max(b["open"], p["stop"])
-                if b["t"] <= p["fill_t"]:         # the candle the entry happened in: fill at the stop
+                if b["t"] <= p["fill_t"]:  # the candle the entry happened in: fill at the stop
                     px = p["stop"]
                 _close(m, log, coin, float(px), "STOP", int(b["t"]) + HOUR_MS, tg)
                 break
@@ -203,6 +215,7 @@ def daily(st, log, day_t, marks, tg):
         f"当前持仓：{len(m['positions'])}/4 · 浮动盈亏 ${unreal:+,.2f} · 已实现盈亏 ${m['realized']:+,.2f}\n"
         + "\n".join(lines)
         + (f"\n今日新增：{', '.join(new)}" if new else "")
+        + _format_v12_positions(st)
     )
     m["last_daily_t"] = day_t
 
