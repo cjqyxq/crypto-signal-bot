@@ -4,7 +4,7 @@
   "slots": 8,
   "peak_equity": 1016.7912163318526,
   "halted": false,
-  "last_hour_t": 1797534000000,
+  "last_hour_t": 1797548400000,
   "last_daily_t": 1797465600000,
   "orders": [],
   "positions": {
@@ -81,11 +81,11 @@
       }
     },
     "realized": 0.0,
-    "last_hour_t": 1797534000000,
+    "last_hour_t": 1797548400000,
     "last_daily_t": 1797465600000
   },
   "heads_up": {
-    "slot": 124828,
+    "slot": 124829,
     "day": 20804,
     "sent": [
       "V:AAVE:SHORT",
