@@ -106,6 +106,21 @@ def new_state():
     }
 
 
+def format_open_positions(st):
+    lines = []
+    for coin, p in (st.get("positions") or {}).items():
+        side_cn = "做多" if p.get("side") == "LONG" else "做空"
+        stop_str = f" | 止损 {fmt(p['stop'])}" if p.get("stop") is not None else ""
+        lines.append(f"  · v12 {side_cn} {coin}：入场 {fmt(p['entry'])}{stop_str}")
+    for coin, p in ((st.get("majors") or {}).get("positions") or {}).items():
+        side_cn = "做多" if p.get("side") == "LONG" else "做空"
+        entry_str = f"入场 {fmt(p['entry'])}" if p.get("entry") is not None else "持仓中"
+        lines.append(f"  · 主流 {side_cn} {coin}：{entry_str}")
+    if not lines:
+        return "\n当前持仓：无"
+    return "\n当前持仓：\n" + "\n".join(lines)
+
+
 # ───────────────────────── trade bookkeeping ─────────────────────────
 def open_position(st, log, o, fill, t):
     pos = {**o, "entry": fill, "fill_t": int(t)}
@@ -150,6 +165,7 @@ def open_position(st, log, o, fill, t):
             else ""
         )
         + f"已用槽位：{len(st['positions'])} / {st['slots']}"
+        + format_open_positions(st)
     )
 
 
