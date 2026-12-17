@@ -22,6 +22,22 @@ def _fmt(p):
     return f"{p:.6g}"
 
 
+def _format_open_positions(st):
+    lines = []
+    for coin, p in (st.get("positions") or {}).items():
+        side_cn = "做多" if p.get("side") == "LONG" else "做空"
+        entry_str = f"入场 {_fmt(p['entry'])}" if p.get("entry") is not None else "持仓中"
+        stop_str = f" | 止损 {_fmt(p['stop'])}" if p.get("stop") is not None else ""
+        lines.append(f"  · v12 {side_cn} {coin}：{entry_str}{stop_str}")
+    for coin, p in ((st.get("majors") or {}).get("positions") or {}).items():
+        side_cn = "做多" if p.get("side") == "LONG" else "做空"
+        entry_str = f"入场 {_fmt(p['entry'])}" if p.get("entry") is not None else "持仓中"
+        lines.append(f"  · 主流 {side_cn} {coin}：{entry_str}")
+    if not lines:
+        return "\n\n📌 当前持仓：无"
+    return "\n\n📌 当前持仓：\n" + "\n".join(lines)
+
+
 def due(st, now_ms):
     hu = st.get("heads_up") or {}
     slot = now_ms // SLOT_MS
@@ -109,4 +125,5 @@ def run(st, now_ms, uni, tg):
             + "\n".join(items[:MAX_ITEMS])
             + f"\n\n仅当形态在下一个 00:00 UTC 日线收盘时依然成立，机器人才会在收盘后挂单"
             f"（距下次收盘约 {hours_left:.0f} 小时）。"
+            + _format_open_positions(st)
         )
