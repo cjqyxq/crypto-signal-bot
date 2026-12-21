@@ -30,16 +30,34 @@ def _fmt(p):
     return f"{p:.6g}"
 
 
-def _format_v12_positions(st):
+def _format_v12_positions(st, marks=None):
     v12_pos = st.get("positions") or {}
     if not v12_pos:
         return "\nv12 当前持仓：无"
+    marks_map = marks or {}
     v12_lines = []
     for coin, p in v12_pos.items():
-        side_cn = "做多" if p.get("side") == "LONG" else "做空"
-        entry_str = f"入场 {_fmt(p['entry'])}" if p.get("entry") is not None else "持仓中"
-        stop_str = f" · 止损 {_fmt(p['stop'])}" if p.get("stop") is not None else ""
-        v12_lines.append(f"  · {side_cn}（{p.get('side')}） {coin}：{entry_str}{stop_str}")
+        side = p.get("side")
+        side_cn = "做多" if side == "LONG" else "做空"
+        entry = p.get("entry")
+        entry_str = f"入场 {_fmt(entry)}" if entry is not None else "持仓中"
+        stop_val = p.get("stop") if p.get("stop") is not None else p.get("sl")
+        stop_str = f" · 止损 {_fmt(stop_val)}" if stop_val is not None else ""
+
+        pnl_str = ""
+        mark = marks_map.get(coin)
+        if entry is not None and mark is not None:
+            entry_f, mark_f = float(entry), float(mark)
+            if entry_f > 0 and mark_f > 0:
+                ch = ((mark_f - entry_f) / entry_f if side == "LONG" else (entry_f - mark_f) / entry_f) * 100.0
+                notional = p.get("notional")
+                if notional is not None:
+                    pnl_usd = float(notional) * ch / 100.0
+                    pnl_str = f" · 浮盈 {ch:+.1f}%（{pnl_usd:+.2f} USD）"
+                else:
+                    pnl_str = f" · 浮盈 {ch:+.1f}%"
+
+        v12_lines.append(f"  · {side_cn}（{side}） {coin}：{entry_str}{pnl_str}{stop_str}")
     return "\nv12 当前持仓：\n" + "\n".join(v12_lines)
 
 
@@ -215,7 +233,7 @@ def daily(st, log, day_t, marks, tg):
         f"当前持仓：{len(m['positions'])}/4 · 浮动盈亏 ${unreal:+,.2f} · 已实现盈亏 ${m['realized']:+,.2f}\n"
         + "\n".join(lines)
         + (f"\n今日新增：{', '.join(new)}" if new else "")
-        + _format_v12_positions(st)
+        + _format_v12_positions(st, marks)
     )
     m["last_daily_t"] = day_t
 
