@@ -106,16 +106,53 @@ def new_state():
     }
 
 
-def format_open_positions(st):
+def _fetch_marks_safe():
+    try:
+        u = H.universe()
+        if u is None or getattr(u, "empty", False):
+            return {}
+        marks = {}
+        for c, m in zip(u["coin"], u["mark"]):
+            if c is not None and m is not None:
+                val = float(m)
+                if val > 0:
+                    marks[str(c)] = val
+        return marks
+    except Exception:
+        return {}
+
+
+def _pnl_pct(pos, mark):
+    entry = pos.get("entry")
+    if entry is None or mark is None:
+        return None
+    entry_f = float(entry)
+    mark_f = float(mark)
+    if entry_f <= 0 or mark_f <= 0:
+        return None
+    if pos.get("side") == "LONG":
+        return (mark_f / entry_f - 1.0) * 100.0
+    return (entry_f / mark_f - 1.0) * 100.0
+
+
+def format_open_positions(st, marks=None):
+    marks = marks or {}
     lines = []
     for coin, p in (st.get("positions") or {}).items():
         side_cn = "做多" if p.get("side") == "LONG" else "做空"
+        entry_str = f"入场 {fmt(p['entry'])}" if p.get("entry") is not None else "持仓中"
+        pnl = _pnl_pct(p, marks.get(coin))
+        pnl_str = f" | 浮盈 {pnl:+.1f}%" if pnl is not None else ""
         stop_str = f" | 止损 {fmt(p['stop'])}" if p.get("stop") is not None else ""
-        lines.append(f"  · v12 {side_cn} {coin}：入场 {fmt(p['entry'])}{stop_str}")
+        lines.append(f"  · v12 {side_cn} {coin}：{entry_str}{pnl_str}{stop_str}")
     for coin, p in ((st.get("majors") or {}).get("positions") or {}).items():
         side_cn = "做多" if p.get("side") == "LONG" else "做空"
         entry_str = f"入场 {fmt(p['entry'])}" if p.get("entry") is not None else "持仓中"
-        lines.append(f"  · 主流 {side_cn} {coin}：{entry_str}")
+        pnl = _pnl_pct(p, marks.get(coin))
+        pnl_str = f" | 浮盈 {pnl:+.1f}%" if pnl is not None else ""
+        stop_val = p.get("stop") if p.get("stop") is not None else p.get("sl")
+        stop_str = f" | 移动止损 {fmt(stop_val)}" if stop_val is not None else ""
+        lines.append(f"  · 主流 {side_cn} {coin}：{entry_str}{pnl_str}{stop_str}")
     if not lines:
         return "\n当前持仓：无"
     return "\n当前持仓：\n" + "\n".join(lines)
@@ -151,6 +188,7 @@ def open_position(st, log, o, fill, t):
     qty = o["notional"] / fill
     risk = o["notional"] * abs(fill - o["stop"]) / fill
     stop_dist = (o["stop"] - fill) / fill * 100
+    marks = _fetch_marks_safe()
     tg(
         f"⚡ <b>{'做多' if o['side'] == 'LONG' else '做空'}成交 ({o['side']})</b>（模拟盘 · 日线趋势回调）\n"
         f"交易对：<code>{o['coin']}</code> 永续合约 (Hyperliquid)\n"
@@ -165,7 +203,7 @@ def open_position(st, log, o, fill, t):
             else ""
         )
         + f"已用槽位：{len(st['positions'])} / {st['slots']}"
-        + format_open_positions(st)
+        + format_open_positions(st, marks)
     )
 
 
