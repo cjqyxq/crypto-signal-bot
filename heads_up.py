@@ -22,17 +22,56 @@ def _fmt(p):
     return f"{p:.6g}"
 
 
-def _format_open_positions(st):
+def _marks_from_uni(uni):
+    if uni is None:
+        return {}
+    try:
+        if getattr(uni, "empty", False):
+            return {}
+        coins = uni["coin"]
+        marks = uni["mark"]
+        out = {}
+        for c, m in zip(coins, marks):
+            if c is not None and m is not None:
+                val = float(m)
+                if val > 0:
+                    out[str(c)] = val
+        return out
+    except Exception:
+        return {}
+
+
+def _pnl_pct(pos, mark):
+    entry = pos.get("entry")
+    if entry is None or mark is None:
+        return None
+    entry_f = float(entry)
+    mark_f = float(mark)
+    if entry_f <= 0 or mark_f <= 0:
+        return None
+    if pos.get("side") == "LONG":
+        return (mark_f / entry_f - 1.0) * 100.0
+    return (entry_f / mark_f - 1.0) * 100.0
+
+
+def _format_open_positions(st, uni=None):
+    marks = _marks_from_uni(uni)
     lines = []
     for coin, p in (st.get("positions") or {}).items():
         side_cn = "做多" if p.get("side") == "LONG" else "做空"
         entry_str = f"入场 {_fmt(p['entry'])}" if p.get("entry") is not None else "持仓中"
         stop_str = f" | 止损 {_fmt(p['stop'])}" if p.get("stop") is not None else ""
-        lines.append(f"  · v12 {side_cn} {coin}：{entry_str}{stop_str}")
+        pnl = _pnl_pct(p, marks.get(coin))
+        pnl_str = f" | 浮盈 {pnl:+.1f}%" if pnl is not None else ""
+        lines.append(f"  · v12 {side_cn} {coin}：{entry_str}{pnl_str}{stop_str}")
     for coin, p in ((st.get("majors") or {}).get("positions") or {}).items():
         side_cn = "做多" if p.get("side") == "LONG" else "做空"
         entry_str = f"入场 {_fmt(p['entry'])}" if p.get("entry") is not None else "持仓中"
-        lines.append(f"  · 主流 {side_cn} {coin}：{entry_str}")
+        pnl = _pnl_pct(p, marks.get(coin))
+        pnl_str = f" | 浮盈 {pnl:+.1f}%" if pnl is not None else ""
+        stop_val = p.get("stop")
+        stop_str = f" | 移动止损 {_fmt(stop_val)}" if stop_val is not None else ""
+        lines.append(f"  · 主流 {side_cn} {coin}：{entry_str}{pnl_str}{stop_str}")
     if not lines:
         return "\n\n📌 当前持仓：无"
     return "\n\n📌 当前持仓：\n" + "\n".join(lines)
@@ -125,5 +164,5 @@ def run(st, now_ms, uni, tg):
             + "\n".join(items[:MAX_ITEMS])
             + f"\n\n仅当形态在下一个 00:00 UTC 日线收盘时依然成立，机器人才会在收盘后挂单"
             f"（距下次收盘约 {hours_left:.0f} 小时）。"
-            + _format_open_positions(st)
+            + _format_open_positions(st, uni)
         )
