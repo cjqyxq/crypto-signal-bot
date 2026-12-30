@@ -4,7 +4,7 @@
   "slots": 8,
   "peak_equity": 1053.5447761401692,
   "halted": false,
-  "last_hour_t": 1798588800000,
+  "last_hour_t": 1798614000000,
   "last_daily_t": 1798588800000,
   "orders": [],
   "positions": {},
@@ -23,12 +23,15 @@
       }
     },
     "realized": 0.0,
-    "last_hour_t": 1798588800000,
+    "last_hour_t": 1798614000000,
     "last_daily_t": 1798588800000
   },
   "heads_up": {
-    "slot": 124900,
-    "day": 20816,
-    "sent": []
+    "slot": 124903,
+    "day": 20817,
+    "sent": [
+      "V:INIT:LONG",
+      "V:NEAR:SHORT"
+    ]
   }
 }
