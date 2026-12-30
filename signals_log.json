@@ -260,11 +260,17 @@
     "notional": 296.7,
     "risk_pct": 16.48,
     "capital": 296.7,
-    "status": "OPEN",
-    "result": null,
-    "exit_price": null,
-    "pnl_usd": null,
-    "closed_at": null,
-    "exit_time": null
+    "status": "WIN",
+    "result": "WIN",
+    "exit_price": 64.887,
+    "pnl_usd": 13.84,
+    "closed_at": "2026-12-30T00:00:00+00:00",
+    "exit_time": "2026-12-30T00:00:00+00:00",
+    "exit_reason": "BOUNCE",
+    "days_held": 9,
+    "pnl_pct": 4.665,
+    "cost_usd": 1.11,
+    "r_multiple": 0.28,
+    "equity_after": 928.02
   }
 ]

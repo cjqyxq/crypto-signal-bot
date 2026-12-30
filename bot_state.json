@@ -1,33 +1,13 @@
 {
   "strategy": "v12-daily-dip",
-  "equity_cash": 914.178754109743,
+  "equity_cash": 928.0202574568993,
   "slots": 8,
   "peak_equity": 1053.5447761401692,
   "halted": false,
-  "last_hour_t": 1798567200000,
-  "last_daily_t": 1798502400000,
+  "last_hour_t": 1798588800000,
+  "last_daily_t": 1798588800000,
   "orders": [],
-  "positions": {
-    "HYPE": {
-      "coin": "HYPE",
-      "side": "SHORT",
-      "limit": 68.33118386954413,
-      "stop": 79.59302256498547,
-      "stop_pct": 16.481257981629746,
-      "notional": 296.6958710772069,
-      "signal_t": 1797724800000,
-      "valid_from": 1797811200000,
-      "expire_t": 1797897600000,
-      "tp_level": 68.929,
-      "rsi": 86.58512113170333,
-      "ret20": -0.012402827374392134,
-      "atr_pct": 6.702976680569204,
-      "signal_close": 67.205,
-      "entry": 68.33118386954413,
-      "fill_t": 1797818400000,
-      "id": "20261221-02-HYPE-S"
-    }
-  },
+  "positions": {},
   "majors": {
     "strategy": "majors-trend",
     "positions": {
@@ -43,8 +23,8 @@
       }
     },
     "realized": 0.0,
-    "last_hour_t": 1798567200000,
-    "last_daily_t": 1798502400000
+    "last_hour_t": 1798588800000,
+    "last_daily_t": 1798588800000
   },
   "heads_up": {
     "slot": 124900,
