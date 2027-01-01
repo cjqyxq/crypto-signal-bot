@@ -4,7 +4,7 @@
   "slots": 8,
   "peak_equity": 1053.5447761401692,
   "halted": false,
-  "last_hour_t": 1798819200000,
+  "last_hour_t": 1798840800000,
   "last_daily_t": 1798761600000,
   "orders": [],
   "positions": {
@@ -43,11 +43,11 @@
       }
     },
     "realized": 0.0,
-    "last_hour_t": 1798819200000,
+    "last_hour_t": 1798840800000,
     "last_daily_t": 1798761600000
   },
   "heads_up": {
-    "slot": 124918,
+    "slot": 124919,
     "day": 20819,
     "sent": [
       "V:CASHCAT:SHORT"
