@@ -4,8 +4,8 @@
   "slots": 8,
   "peak_equity": 1053.5447761401692,
   "halted": false,
-  "last_hour_t": 1798840800000,
-  "last_daily_t": 1798761600000,
+  "last_hour_t": 1798858800000,
+  "last_daily_t": 1798848000000,
   "orders": [],
   "positions": {
     "NEAR": {
@@ -18,7 +18,7 @@
       "signal_t": 1798588800000,
       "valid_from": 1798675200000,
       "expire_t": 1798761600000,
-      "tp_level": 2.1985,
+      "tp_level": 2.2084,
       "rsi": 92.98223969519535,
       "ret20": -0.024948422098265532,
       "atr_pct": 8.122937641881505,
@@ -43,8 +43,8 @@
       }
     },
     "realized": 0.0,
-    "last_hour_t": 1798840800000,
-    "last_daily_t": 1798761600000
+    "last_hour_t": 1798858800000,
+    "last_daily_t": 1798848000000
   },
   "heads_up": {
     "slot": 124919,
